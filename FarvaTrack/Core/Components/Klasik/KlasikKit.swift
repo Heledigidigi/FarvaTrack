@@ -577,7 +577,7 @@ private struct AnahtarTopuSekli: Shape {
     }
 }
 
-/// Fırçayla boyanmış dolgulu düğme ("Ekle", "Kendime not").
+/// Fırçayla boyanmış dolgulu düğme ("Ekle", "Kabul et").
 struct KlasikDolguDugmeStili: ButtonStyle {
     @Environment(\.isEnabled) private var etkin
 

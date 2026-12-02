@@ -6,7 +6,7 @@ struct AddFriendView: View {
     @Bindable var friends: FriendsViewModel
     /// Bir isteği kabul edince açılan sohbete geçmek için.
     var onOpenRoom: (String) -> Void = { _ in }
-    /// Aramada kendini bulunca "Kendime not" sohbetini açmak için.
+    /// Aramada kendi satırına dokununca kendinle sohbeti kurmak için.
     var onOpenPersonal: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var editingUsername = false
@@ -235,20 +235,34 @@ private struct FriendResultRow: View {
     let onOpenPersonal: () -> Void
 
     var body: some View {
+        if friends.relation(to: profile.userID) == .me {
+            // Kendi satırına dokununca arkadaş eklenmez; kendinle sohbet kurulup Sohbetler'e gelir.
+            Button {
+                Haptics.impact(.light)
+                onOpenPersonal()
+            } label: {
+                HStack(spacing: 12) {
+                    FriendIdentity(profile: profile)
+                    Spacer()
+                    Text("Sen").font(.system(size: 15)).foregroundStyle(Color.ftTextSecondary)
+                }
+                .frame(minHeight: 64)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Kendinle sohbet başlatır")
+        } else {
+            satir
+        }
+    }
+
+    private var satir: some View {
         HStack(spacing: 12) {
             FriendIdentity(profile: profile)
             Spacer()
             switch friends.relation(to: profile.userID) {
             case .me:
-                // Kendini bulunca arkadaş eklenmez; kendine not sohbeti açılır.
-                Button {
-                    Haptics.impact(.light)
-                    onOpenPersonal()
-                } label: {
-                    Text("Kendime not")
-                }
-                .buttonStyle(.klasikDolgu)
-                .accessibilityLabel("Kendime not sohbetini aç")
+                EmptyView()
             case .friend:
                 Label("Arkadaşsınız", systemImage: "checkmark")
                     .font(.subheadline)

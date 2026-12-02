@@ -72,9 +72,10 @@ struct ChatView: View {
                         path = [.room(chatID)]
                     },
                     onOpenPersonal: {
-                        // Aramada kendini bulup "Kendime not"a dokununca not sohbeti açılır (yoksa kurulur).
+                        // Aramada kendi satırına dokununca kendinle sohbet kurulur ve Sohbetler listesine gelir.
                         showAddFriend = false
-                        openPersonal()
+                        guard hub.personal.phase != .ready else { return }
+                        Task { if await hub.createPersonalRoom() { Haptics.success() } }
                     }
                 )
             }
@@ -334,7 +335,7 @@ struct ChatRoomContent: View {
 
     private var title: String {
         if viewModel.phase == .ready { return viewModel.partnerName }
-        return viewModel.kind == .personal ? "Kendime not" : "Sohbet"
+        return "Sohbet"
     }
 }
 
@@ -351,8 +352,8 @@ private struct ThemeOrAppBackground: ViewModifier {
 // MARK: - Sohbet listesi
 
 /// Sohbet listesi (klasik tasarım, 2026-12-02): kart yok, satırlar kâğıt zeminde, aralarında fırça ayırıcı.
-/// Avatarlar fırça halkalı; çevrimiçi yalnız yeşil noktayla gösterilir. "Kendime not" arkadaş aramasında
-/// kendini bulup açınca kurulur; kurulduktan sonra listenin en üstünde durur. Hiç arkadaş yokken kara kedili boş ekran gelir.
+/// Avatarlar fırça halkalı; çevrimiçi yalnız yeşil noktayla gösterilir. Kendinle sohbet arkadaş aramasında
+/// kendi satırına dokununca kurulur; kurulduktan sonra listenin en üstünde, "Ad (Sen)" adıyla durur. Hiç arkadaş yokken kara kedili boş ekran gelir.
 struct ChatRoomListView: View {
     @Environment(ChatHub.self) private var hub
     var onOpenPersonal: () -> Void = {}
@@ -389,7 +390,7 @@ struct ChatRoomListView: View {
                             ChatRoomRow(viewModel: hub.personal)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint("Kendine not sohbetini açar")
+                        .accessibilityHint("Kendinle sohbeti açar")
                         .klasikListeSatiri(ayirici: !rooms.isEmpty)
                     }
 
@@ -623,9 +624,7 @@ struct ChatRoomRow: View {
     @ViewBuilder
     private var avatar: some View {
         if viewModel.kind == .personal {
-            HalkaliAvatar(name: viewModel.partnerName,
-                          photoURL: viewModel.phase == .ready ? viewModel.partnerPhotoURL : nil,
-                          boy: 52, simge: "square.and.pencil")
+            HalkaliAvatar(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL, boy: 52)
         } else {
             HalkaliAvatar(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL, boy: 52,
                           cevrimici: viewModel.phase == .ready && viewModel.partnerPresence.isOnline)
@@ -633,8 +632,7 @@ struct ChatRoomRow: View {
     }
 
     private var title: String {
-        if viewModel.kind == .personal, viewModel.phase != .ready { return "Kendime not" }
-        return viewModel.partnerName
+        viewModel.partnerName
     }
 
     private var subtitle: String {
@@ -643,11 +641,7 @@ struct ChatRoomRow: View {
             let prefix = last.isMine && viewModel.kind == .partner ? "Sen: " : ""
             return prefix + last.displayText
         }
-        switch (viewModel.kind, viewModel.phase) {
-        case (.personal, .ready): return "Kendine not al"
-        case (.personal, _): return "Kendine not sohbeti aç"
-        default: return "Henüz mesaj yok"
-        }
+        return "Henüz mesaj yok"
     }
 }
 
@@ -664,7 +658,7 @@ struct ChatPresenceSubtitle: View {
             } else if let text = viewModel.partnerPresence.text(now: viewModel.now) {
                 Text(text).foregroundStyle(viewModel.partnerPresence.isOnline ? Color.ftOnline : Color.ftTextSecondary)
             } else {
-                Text(viewModel.kind == .personal ? "kendine not" : "bilgi için dokun").foregroundStyle(Color.ftTextSecondary)
+                Text(viewModel.kind == .personal ? "sen" : "bilgi için dokun").foregroundStyle(Color.ftTextSecondary)
             }
         }
         .font(.caption2)
