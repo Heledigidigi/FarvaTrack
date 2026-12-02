@@ -3,7 +3,6 @@ import SwiftUI
 struct DashboardView: View {
     @Environment(AuthViewModel.self) private var auth
     @Environment(AppRouter.self) private var router
-    @Environment(LiveWorkoutViewModel.self) private var live
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = DashboardViewModel()
 
@@ -25,7 +24,7 @@ struct DashboardView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         header
                         if let user = auth.currentUser {
-                            DashboardTrainingRow(ownerID: user.id, isLive: live.isActive) {
+                            DashboardTrainingRow(ownerID: user.id) {
                                 router.selectedTab = .exercise
                             }
                             .padding(.top, 4)

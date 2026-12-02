@@ -536,7 +536,7 @@ private struct SetSatiri: View {
     }
 
     private var kiloMetni: String {
-        set.weightKg.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))
+        self.set.weightKg.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))
     }
 
     private func ac(kilo: Bool) {
