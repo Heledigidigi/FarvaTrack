@@ -126,6 +126,100 @@ struct PresenceAvatarView: View {
     }
 }
 
+// MARK: - Fırça halkalı avatar (klasik tasarım, 2026-12-02)
+
+/// Fotoğraf, çevresinde tek renk fırça halkasıyla. Halka bir anlam taşımaz (herkeste aynı);
+/// çevrimiçi durumu yalnız sağ alttaki yeşil noktadır. Özet başlığı, profil ve sohbet listesinde kullanılır.
+struct HalkaliAvatar: View {
+    let name: String
+    let photoURL: String?
+    var boy: CGFloat = 52
+    var cevrimici = false
+    /// Fotoğraf yerine gösterilecek simge (ör. kendime not, fotoğraf yoksa).
+    var simge: String?
+
+    static let halkaRengi = Color(hex: "#7A3326")
+
+    var body: some View {
+        ZStack {
+            if let simge, photoURL == nil {
+                Image(systemName: simge)
+                    .font(.system(size: boy * 0.3, weight: .regular))
+                    .foregroundStyle(KlasikRenk.kontur)
+                    .frame(width: boy * 0.73, height: boy * 0.73)
+                    .background(Color(hex: "#EADBBB"), in: Circle())
+            } else {
+                AvatarView(name: name, photoURL: photoURL)
+                    .frame(width: boy * 0.73, height: boy * 0.73)
+            }
+            AvatarHalkasi(kalinlik: max(2, boy * 0.046))
+                .fill(Self.halkaRengi.opacity(0.88))
+                .murekkepGolgesi(hafif: true)
+        }
+        .frame(width: boy, height: boy)
+        .overlay(alignment: .bottomTrailing) {
+            if cevrimici {
+                Circle()
+                    .fill(Color(hex: "#4F7A4A"))
+                    .frame(width: max(8, boy * 0.21), height: max(8, boy * 0.21))
+                    .overlay(Circle().strokeBorder(Color(hex: "#F3E5C5"), lineWidth: max(1.5, boy * 0.04)))
+                    .offset(x: -boy * 0.04, y: -boy * 0.06)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: cevrimici)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Avatarın çevresindeki fırça halkası: saat 12'den başlar, küçük bir açıklıkla biter.
+struct AvatarHalkasi: Shape {
+    var kalinlik: Double
+    var tohum = 91
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(rect.width, rect.height) / 2 - CGFloat(kalinlik) / 2 - 0.5
+        return Firca.halka(merkez: CGPoint(x: rect.midX, y: rect.midY), r: r, ilerleme: 0.94,
+                           o: Firca.Ayar(w: kalinlik, tohum: tohum, basinc: 0.1, salinim: 0.08), yaricapSalinimi: 0.3)
+    }
+}
+
+/// Mum mühür: okunmamış sayısı ve istek kabul düğmesi için hafif düzensiz bordo damla.
+struct MumMuhurSekli: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height) / 24
+        let ox = rect.midX - 12 * s, oy = rect.midY - 12 * s
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
+        var yol = Path()
+        yol.move(to: p(12, 1.5))
+        yol.addCurve(to: p(19, 4.8), control1: p(15, 1.8), control2: p(17.2, 2.7))
+        yol.addCurve(to: p(21.3, 12.2), control1: p(20.9, 7.0), control2: p(21.6, 9.4))
+        yol.addCurve(to: p(17.5, 18.9), control1: p(21.0, 15.0), control2: p(19.7, 17.2))
+        yol.addCurve(to: p(9.9, 20.9), control1: p(15.2, 20.6), control2: p(12.6, 21.3))
+        yol.addCurve(to: p(3.4, 16.9), control1: p(7.1, 20.5), control2: p(5.0, 19.1))
+        yol.addCurve(to: p(1.6, 9.5), control1: p(1.8, 14.7), control2: p(1.2, 12.1))
+        yol.addCurve(to: p(5.7, 3.2), control1: p(2.1, 6.8), control2: p(3.5, 4.7))
+        yol.addCurve(to: p(12, 1.5), control1: p(7.7, 1.8), control2: p(9.7, 1.3))
+        yol.closeSubpath()
+        return yol
+    }
+}
+
+/// Mühür + üstünde kısa yazı/simge (okunmamış sayısı, onay işareti).
+struct MumMuhur<Icerik: View>: View {
+    var boy: CGFloat = 24
+    @ViewBuilder var icerik: () -> Icerik
+
+    var body: some View {
+        ZStack {
+            MumMuhurSekli().fill(Color(hex: "#8E2A22"))
+            icerik().foregroundStyle(Color(hex: "#FBF0D4"))
+        }
+        .frame(width: boy, height: boy)
+        .murekkepGolgesi(hafif: true)
+    }
+}
+
 extension Color {
     /// Çevrimiçi göstergesi (sosyal uygulamalardaki yeşil).
     static let ftOnline = Color(red: 0.20, green: 0.80, blue: 0.40)

@@ -108,6 +108,11 @@ final class AppRouterTests: XCTestCase {
         XCTAssertLessThanOrEqual(AppTab.allCases.count, 5, "iPhone 5'ten fazla sekmeyi 'Diğer' menüsüne taşır")
     }
 
+    func testProfileIsNotATab() {
+        // Profil, Özet'teki halkalı avatardan açılan düz ekrandır; sekme çubuğunda yer almaz.
+        XCTAssertEqual(AppTab.allCases, [.dashboard, .exercise, .nutrition, .chat])
+    }
+
     func testUnknownSchemeIsIgnored() {
         let router = AppRouter()
         router.handle(URL(string: "https://example.com/steps")!)

@@ -4,7 +4,8 @@ import Observation
 // MARK: - Sekmeler
 enum AppTab: Hashable, CaseIterable {
     // iPhone sekme çubuğu 5 sekmeyi aşınca "Diğer" menüsüne düşer; Su, Özet'ten açılan sayfadır.
-    case dashboard, exercise, nutrition, chat, profile
+    // Profil sekme değildir: Özet'in sağ üstündeki halkalı avatardan açılan düz ekrandır.
+    case dashboard, exercise, nutrition, chat
 
     var title: String {
         switch self {
@@ -12,7 +13,6 @@ enum AppTab: Hashable, CaseIterable {
         case .exercise: return "Egzersiz"
         case .nutrition: return "Beslenme"
         case .chat: return "Sohbet"
-        case .profile: return "Profil"
         }
     }
 
@@ -22,7 +22,6 @@ enum AppTab: Hashable, CaseIterable {
         case .exercise: return "dumbbell.fill"
         case .nutrition: return "fork.knife"
         case .chat: return "bubble.left.and.bubble.right.fill"
-        case .profile: return "person.crop.circle.fill"
         }
     }
 }

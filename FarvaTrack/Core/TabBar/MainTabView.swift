@@ -65,10 +65,6 @@ struct MainTabView: View {
                 .tabItem { Label(AppTab.chat.title, systemImage: AppTab.chat.systemImage) }
                 .tag(AppTab.chat)
                 .badge(chatHub.unreadCount + chatHub.incomingRequestCount)
-
-            ProfileView()
-                .tabItem { Label(AppTab.profile.title, systemImage: AppTab.profile.systemImage) }
-                .tag(AppTab.profile)
         }
         .id(theme)
         .environment(router)
