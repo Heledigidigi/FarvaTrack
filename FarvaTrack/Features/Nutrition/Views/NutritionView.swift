@@ -29,19 +29,9 @@ struct NutritionView: View {
             // Diyet programı (Aşama 9) 2026-12-02'de kullanımdan kaldırıldı: girişleri gizli, kodu ve kayıtlı veriler duruyor.
             // Geri açmak için: aktif programda `DietHomeView`, sol üstte diyet menüsü ve "Diyet programın var mı?" kartı.
             freeLogging
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .ftScreenBackground()
-            .navigationTitle("Beslenme")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        Haptics.impact(.light)
-                        addTarget = AddMealTarget(mealType: .suggested())
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Yiyecek ekle")
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $addTarget) { target in
                 AddMealView(viewModel: viewModel, initialMealType: target.mealType)
             }
@@ -84,77 +74,93 @@ struct NutritionView: View {
 
     @ViewBuilder
     private var freeLogging: some View {
-        VStack(spacing: 0) {
-            DayNavigator(
-                date: viewModel.selectedDate,
-                canGoForward: viewModel.canGoForward,
-                onShift: { viewModel.shiftDay(by: $0) }
-            )
-
-            if let user = auth.currentUser {
-                NutritionDayContent(
-                    ownerID: user.id,
-                    day: viewModel.selectedDate,
-                    viewModel: viewModel,
-                    onAdd: { addTarget = AddMealTarget(mealType: $0) },
-                    onEdit: { editingEntry = $0 }
+        if let user = auth.currentUser {
+            NutritionDayContent(
+                ownerID: user.id,
+                day: viewModel.selectedDate,
+                viewModel: viewModel,
+                onAdd: { addTarget = AddMealTarget(mealType: $0) },
+                onEdit: { editingEntry = $0 }
+            ) {
+                BeslenmeBasligi(
+                    date: viewModel.selectedDate,
+                    canGoForward: viewModel.canGoForward,
+                    onShift: { viewModel.shiftDay(by: $0) },
+                    onAdd: { addTarget = AddMealTarget(mealType: .suggested()) }
                 )
-            } else {
-                ProgressView().frame(maxHeight: .infinity)
             }
+        } else {
+            ProgressView().frame(maxHeight: .infinity)
         }
     }
 }
 
-// MARK: - Gün gezgini
-private struct DayNavigator: View {
+// MARK: - Başlık
+/// Egzersiz'deki gibi tarihli başlık: üstte tarih, altında "Bugün" / "Dün" / gün adı; sağda gün okları ve ekle.
+private struct BeslenmeBasligi: View {
     let date: Date
     let canGoForward: Bool
     let onShift: (Int) -> Void
+    let onAdd: () -> Void
 
-    private var title: String {
+    private static let tr = Locale(identifier: "tr_TR")
+
+    private var ust: String {
         if Calendar.current.isDateInToday(date) { return "Bugün" }
         if Calendar.current.isDateInYesterday(date) { return "Dün" }
-        return date.formatted(.dateTime.day().month(.wide).weekday(.wide).locale(Locale(identifier: "tr_TR")))
+        return date.formatted(.dateTime.weekday(.wide).locale(Self.tr)).capitalized(with: Self.tr)
     }
 
     var body: some View {
-        HStack {
-            Button { onShift(-1) } label: {
-                Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Self.tr)))
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color.ftTextSecondary)
+                Text(ust)
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Color.ftText)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .accessibilityLabel("Önceki gün")
-
-            Spacer()
-            Text(title)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-
-            Button { onShift(1) } label: {
-                Image(systemName: "chevron.right").font(.headline).frame(width: 44, height: 44)
+            .padding(.top, 6)
+            Spacer(minLength: 8)
+            dugme("chevron.left", etiket: "Önceki gün") { onShift(-1) }
+            dugme("chevron.right", etiket: "Sonraki gün", kapali: !canGoForward) { onShift(1) }
+            dugme("plus", etiket: "Yiyecek ekle") {
+                Haptics.impact(.light)
+                onAdd()
             }
-            .disabled(!canGoForward)
-            .accessibilityLabel("Sonraki gün")
         }
-        .padding(.horizontal, 8)
+    }
+
+    private func dugme(_ simge: String, etiket: String, kapali: Bool = false, eylem: @escaping () -> Void) -> some View {
+        Button(action: eylem) {
+            Image(systemName: simge)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(kapali ? KlasikRenk.bosNokta : KlasikRenk.vurgu)
+                .frame(width: 40, height: 44)
+        }
+        .disabled(kapali)
+        .accessibilityLabel(etiket)
     }
 }
 
 // MARK: - Seçili günün içeriği (@Query burada)
-private struct NutritionDayContent: View {
+private struct NutritionDayContent<Baslik: View>: View {
     @Query private var entries: [MealEntry]
 
     let viewModel: NutritionViewModel
     let onAdd: (MealType) -> Void
     let onEdit: (MealEntry) -> Void
+    let baslik: Baslik
 
     init(
         ownerID: String,
         day: Date,
         viewModel: NutritionViewModel,
         onAdd: @escaping (MealType) -> Void,
-        onEdit: @escaping (MealEntry) -> Void
+        onEdit: @escaping (MealEntry) -> Void,
+        @ViewBuilder baslik: () -> Baslik
     ) {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
@@ -165,39 +171,42 @@ private struct NutritionDayContent: View {
         self.viewModel = viewModel
         self.onAdd = onAdd
         self.onEdit = onEdit
+        self.baslik = baslik()
     }
 
+    /// Beslenme (klasik tasarım, 2026-12-03): süslü tabakta kalori ve öğün yayları, altında üç makro halkası,
+    /// sonra kartsız öğünler. Kaydırılan içerik kenarlarda erir.
     var body: some View {
         let totals = NutritionTotals(entries: entries)
 
-        List {
-            Section {
-                SummaryCard(totals: totals, goal: viewModel.calorieGoal, targets: viewModel.macroTargets)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
+        KlasikAyarKaydirma {
+            baslik
 
-            Section {
-                MacroPieCard(totals: totals)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+            HStack(alignment: .center, spacing: 4) {
+                GumusTakim(bicak: false, boy: 176)
+                SusluTabak(
+                    kalori: totals.calories,
+                    hedef: viewModel.calorieGoal,
+                    ogunler: MealType.allCases.map { tur in (tur, entries.filter { $0.mealType == tur }.reduce(0) { $0 + $1.calories }) }
+                )
+                GumusTakim(bicak: true, boy: 176)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 18)
+
+            MakroHalkalari(totals: totals, targets: viewModel.macroTargets)
+                .padding(.top, 20)
+
+            AyarAyiraci(tohum: 81)
 
             ForEach(MealType.allCases) { type in
                 mealSection(type)
             }
 
-            Section {
-                Text("Besin değerleri yaklaşık ortalamalardır; marka ve tarife göre değişebilir. Hedefler genel önerilerdir, kişisel beslenme planı yerine geçmez.")
-                    .font(.caption)
-                    .foregroundStyle(Color.ftTextSecondary)
-                    .listRowBackground(Color.clear)
-            }
+            AyarDipnotu(metin: "Besin değerleri yaklaşık ortalamalardır; marka ve tarife göre değişebilir. Hedefler genel önerilerdir, kişisel beslenme planı yerine geçmez.")
+                .padding(.top, 22)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
+        .animation(.easeOut(duration: 0.25), value: entries.map(\.id))
     }
 
     @ViewBuilder
@@ -205,43 +214,37 @@ private struct NutritionDayContent: View {
         let items = entries.filter { $0.mealType == type }
         let kcal = Int(items.reduce(0) { $0 + $1.calories }.rounded())
 
-        Section {
-            if items.isEmpty {
-                Button { onAdd(type) } label: {
-                    Label("Yiyecek ekle", systemImage: "plus")
-                        .foregroundStyle(Color.ftTextSecondary)
-                }
-                .listRowBackground(Color.ftCard)
+        HStack(spacing: 10) {
+            FircaCemberSekli(kalinlik: 3.5, tohum: type.title.count)
+                .fill(type.tabakRengi)
+                .frame(width: 10, height: 10)
+                .accessibilityHidden(true)
+            Text(type.shortTitle)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color.ftText)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            Text(kcal > 0 ? "\(kcal) kcal" : "henüz yok")
+                .font(.system(size: 14))
+                .foregroundStyle(kcal > 0 ? Color.ftTextSecondary : KlasikRenk.soluk)
+                .monospacedDigit()
+            KlasikSimgeDugmesi(simge: .ekle, etiket: "\(type.title) için yiyecek ekle") { onAdd(type) }
+                .padding(.trailing, -6)
+        }
+        .padding(.top, 18)
+
+        ForEach(items) { entry in
+            Button { onEdit(entry) } label: {
+                MealRow(entry: entry)
             }
-            ForEach(items) { entry in
-                Button { onEdit(entry) } label: {
-                    MealRow(entry: entry)
-                }
-                .listRowBackground(Color.ftCard)
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        viewModel.delete(entry)
-                    } label: {
-                        Label("Sil", systemImage: "trash")
-                    }
+            .buttonStyle(.plain)
+            .contextMenu {
+                Button(role: .destructive) {
+                    viewModel.delete(entry)
+                } label: {
+                    Label("Sil", systemImage: "trash")
                 }
             }
-        } header: {
-            HStack {
-                Label(type.title, systemImage: type.systemImage)
-                    .foregroundStyle(type.tint)
-                Spacer()
-                Text("\(kcal) kcal")
-                    .foregroundStyle(Color.ftTextSecondary)
-                    .monospacedDigit()
-                Button { onAdd(type) } label: {
-                    Image(systemName: "plus.circle.fill").foregroundStyle(type.tint)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("\(type.title) için yiyecek ekle")
-            }
-            .font(.headline)
-            .textCase(nil)
         }
     }
 }
@@ -254,8 +257,8 @@ private struct MealRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.name)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color.primary)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Color.ftText)
                     .lineLimit(1)
                 Text("\(entry.quantity.formatted(.number.precision(.fractionLength(0...2)))) × \(entry.servingLabel)")
                     .font(.caption)
@@ -267,159 +270,14 @@ private struct MealRow: View {
             }
             Spacer()
             Text("\(Int(entry.calories.rounded())) kcal")
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(Color.primary)
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.ftText)
         }
+        .padding(.leading, 20)
+        .frame(minHeight: 52)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Düzenlemek için çift dokun")
-    }
-}
-
-// MARK: - Özet kartı
-private struct SummaryCard: View {
-    let totals: NutritionTotals
-    let goal: Int
-    let targets: CalorieCalculator.MacroTargets
-
-    private var remaining: Int { goal - Int(totals.calories.rounded()) }
-
-    private func target(for kind: MacroKind) -> Int {
-        switch kind {
-        case .protein: return targets.proteinG
-        case .carbs: return targets.carbsG
-        case .fat: return targets.fatG
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 20) {
-            ProgressRing(progress: totals.calories / Double(max(goal, 1)), lineWidth: 14, color: Color.ftCalories) {
-                VStack(spacing: 0) {
-                    Text(Int(totals.calories.rounded()).formatted())
-                        .font(.title2.bold().monospacedDigit())
-                        .contentTransition(.numericText())
-                    Text("/ \(goal.formatted())")
-                        .font(.caption2)
-                        .foregroundStyle(Color.ftTextSecondary)
-                }
-            }
-            .frame(width: 124, height: 124)
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text(remaining >= 0 ? "\(remaining.formatted()) kcal kaldı" : "\(abs(remaining).formatted()) kcal hedefin üzerinde")
-                    .font(.subheadline.weight(.semibold))
-
-                ForEach(MacroKind.allCases) { kind in
-                    macroBar(kind)
-                }
-            }
-        }
-        .cardStyle(padding: 18)
-        .animation(.spring(response: 0.6, dampingFraction: 0.85), value: totals)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func macroBar(_ kind: MacroKind) -> some View {
-        let grams = totals.grams(of: kind)
-        let goalGrams = max(target(for: kind), 1)
-        let progress = min(grams / Double(goalGrams), 1)
-
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(kind.title).font(.caption)
-                Spacer()
-                Text("\(Int(grams.rounded())) / \(goalGrams) g")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(Color.ftTextSecondary)
-            }
-            Capsule()
-                .fill(Color.ftSubtle(0.08))
-                .frame(height: 6)
-                .overlay(alignment: .leading) {
-                    GeometryReader { geometry in
-                        Capsule().fill(kind.color).frame(width: geometry.size.width * progress)
-                    }
-                }
-        }
-    }
-}
-
-// MARK: - Pasta grafik
-private struct MacroPieCard: View {
-    let totals: NutritionTotals
-
-    private struct Slice: Identifiable {
-        let kind: MacroKind
-        let energy: Double
-        var id: MacroKind { kind }
-    }
-
-    private var slices: [Slice] {
-        MacroKind.allCases.map { Slice(kind: $0, energy: totals.grams(of: $0) * $0.kcalPerGram) }
-    }
-
-    private func percent(_ slice: Slice) -> Int {
-        guard totals.macroEnergy > 0 else { return 0 }
-        return Int((slice.energy / totals.macroEnergy * 100).rounded())
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Makro Dağılımı")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-
-            if totals.macroEnergy > 0 {
-                HStack(spacing: 20) {
-                    ZStack {
-                        Chart(slices) { slice in
-                            SectorMark(
-                                angle: .value("Enerji", slice.energy),
-                                innerRadius: .ratio(0.62),
-                                angularInset: 2
-                            )
-                            .cornerRadius(5)
-                            .foregroundStyle(slice.kind.color)
-                        }
-                        .chartLegend(.hidden)
-
-                        VStack(spacing: 0) {
-                            Text(Int(totals.calories.rounded()).formatted())
-                                .font(.headline.monospacedDigit())
-                            Text("kcal").font(.caption2).foregroundStyle(Color.ftTextSecondary)
-                        }
-                    }
-                    .frame(width: 130, height: 130)
-                    .accessibilityHidden(true)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(slices) { slice in
-                            HStack(spacing: 8) {
-                                Circle().fill(slice.kind.color).frame(width: 10, height: 10)
-                                Text(slice.kind.title).font(.subheadline)
-                                Spacer()
-                                Text("\(Int(totals.grams(of: slice.kind).rounded())) g • %\(percent(slice))")
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(Color.ftTextSecondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            } else {
-                HStack(spacing: 16) {
-                    Circle()
-                        .stroke(Color.ftSubtle(0.08), lineWidth: 16)
-                        .frame(width: 80, height: 80)
-                    Text("Henüz kayıt yok. Yiyecek ekledikçe protein, karbonhidrat ve yağ dağılımın burada görünür.")
-                        .font(.footnote)
-                        .foregroundStyle(Color.ftTextSecondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .cardStyle(padding: 18)
-        .animation(.easeInOut(duration: 0.4), value: totals)
+        .accessibilityHint("Düzenlemek için çift dokun; silmek için basılı tut")
     }
 }
 
