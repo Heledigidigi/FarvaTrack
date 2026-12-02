@@ -107,12 +107,13 @@ private struct TabakKenari: Shape {
 
     func path(in r: CGRect) -> Path {
         let c = CGPoint(x: r.midX, y: r.midY)
-        let yaricap = min(r.width, r.height) / 2 * (1 - genlik * 2)
+        let yaricap = Double(min(r.width, r.height)) / 2 * (1 - Double(genlik) * 2)
         var p = Path()
         for i in 0...360 {
-            let a = Double(i) * .pi / 180
-            let rr = yaricap * (1 + genlik * 2 * cos(Double(dalga) * a))
-            let nokta = CGPoint(x: c.x + rr * cos(a), y: c.y + rr * sin(a))
+            let a = Double(i) * Double.pi / 180
+            let dalgaPayi: Double = Foundation.cos(Double(dalga) * a)
+            let rr: Double = yaricap * (1 + Double(genlik) * 2 * dalgaPayi)
+            let nokta = CGPoint(x: Double(c.x) + rr * Foundation.cos(a), y: Double(c.y) + rr * Foundation.sin(a))
             if i == 0 { p.move(to: nokta) } else { p.addLine(to: nokta) }
         }
         p.closeSubpath()
@@ -130,10 +131,10 @@ private struct Celenk: View {
                 let a = Double(i) / 10 * 2 * .pi - .pi / 2
                 Gul()
                     .rotationEffect(.radians(a + .pi / 2))
-                    .offset(x: r * cos(a), y: r * sin(a))
+                    .offset(x: r * CGFloat(Foundation.cos(a)), y: r * CGFloat(Foundation.sin(a)))
                 let a2 = a + .pi / 10
                 MaviCicek()
-                    .offset(x: r * cos(a2), y: r * sin(a2))
+                    .offset(x: r * CGFloat(Foundation.cos(a2)), y: r * CGFloat(Foundation.sin(a2)))
             }
         }
         .frame(width: boy, height: boy)
