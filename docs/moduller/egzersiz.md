@@ -15,6 +15,6 @@ Tuval: https://claude.ai/artifact/8Jf8pMMTcfErwDNmEMzkYz ("Bugün" panosu + turu
 - "Başla" yok: bugünün egzersizleri alt alta. Aynı anda tek egzersiz açık; küçük satır = tik halkası + ad.
 - Set satırı: no · kg × tekrar · fırça tik. Kiloya dokununca yalnız kilo ±(2,5), tekrara dokununca yalnız tekrar ±(1).
 - Egzersiz ⋯: başka egzersizle değiştir, yukarı/aşağı taşı, bugünden çıkar. Altta "Set ekle", listenin sonunda "Egzersiz ekle".
-- Tik → altta dinlenme fişi (−15 / +15 / Geç).
+- Dinlenme sayacı yok (2026-12-02: set sırasında bakılmıyor); `restEndsAt`, ±15, dinlenme bildirimi kaldırılacak.
 - Setler anında kaydedilir; "Antrenmanı bitir" yok. Başlıkta gün türü, "Geçen sefer", süre ve "3/5 set" özetleri yok.
-- Açık: dinlenme süresinin nerede değiştiği (tuvalde A/B/C), egzersiz ekleme akışı (A/B/C).
+- Açık: egzersiz ekleme akışı (tuvalde A/B/C).
