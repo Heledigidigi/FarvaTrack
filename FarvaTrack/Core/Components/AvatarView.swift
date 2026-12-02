@@ -130,6 +130,7 @@ struct PresenceAvatarView: View {
 
 /// Fotoğraf, çevresinde tek renk fırça halkasıyla. Halka bir anlam taşımaz (herkeste aynı);
 /// çevrimiçi durumu yalnız sağ alttaki yeşil noktadır. Özet başlığı, profil ve sohbet listesinde kullanılır.
+/// Halka çerçevedir (2026-12-03): fotoğraf halkanın ortasına kadar uzanır, arada kâğıt boşluğu kalmaz.
 struct HalkaliAvatar: View {
     let name: String
     let photoURL: String?
@@ -140,20 +141,24 @@ struct HalkaliAvatar: View {
 
     static let halkaRengi = Color(hex: "#7A3326")
 
+    private var kalinlik: CGFloat { max(2, boy * 0.046) }
+    /// Halkanın orta çizgisine kadar: fotoğrafın kenarı halkanın altında kalır.
+    private var fotoBoyu: CGFloat { boy - kalinlik - 1 }
+
     var body: some View {
         ZStack {
             if let simge, photoURL == nil {
                 Image(systemName: simge)
-                    .font(.system(size: boy * 0.3, weight: .regular))
+                    .font(.system(size: boy * 0.34, weight: .regular))
                     .foregroundStyle(KlasikRenk.kontur)
-                    .frame(width: boy * 0.73, height: boy * 0.73)
+                    .frame(width: fotoBoyu, height: fotoBoyu)
                     .background(Color(hex: "#EADBBB"), in: Circle())
             } else {
                 AvatarView(name: name, photoURL: photoURL)
-                    .frame(width: boy * 0.73, height: boy * 0.73)
+                    .frame(width: fotoBoyu, height: fotoBoyu)
             }
-            AvatarHalkasi(kalinlik: max(2, boy * 0.046))
-                .fill(Self.halkaRengi.opacity(0.88))
+            AvatarHalkasi(kalinlik: kalinlik)
+                .fill(Self.halkaRengi)
                 .murekkepGolgesi(hafif: true)
         }
         .frame(width: boy, height: boy)

@@ -166,7 +166,7 @@ struct EditProfileView: View {
                 .buttonStyle(.plain)
                 .padding(.top, 8)
             }
-            AyarDipnotu(metin: "Öneriler boy, kilo, yaş ve aktiviteye göre genel formüllerle hesaplanır; kişisel bir tavsiye değildir. Kilonu Kilo ekranından güncelleyebilirsin.")
+            AyarDipnotu(metin: "Kilonu Kilo ekranından güncelleyebilirsin.")
                 .padding(.top, 6)
         }
     }

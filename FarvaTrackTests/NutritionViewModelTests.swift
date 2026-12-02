@@ -172,6 +172,46 @@ final class FoodLibraryAndMacroTests: XCTestCase {
         }
     }
 
+    func testTemelListeKucukVeEtiketli() {
+        XCTAssertEqual(FoodLibrary.temel.count, 15, "her anahtar tam listede bulunmalı")
+        XCTAssertTrue(FoodLibrary.temel.allSatisfy { !$0.ogunler.isEmpty })
+        XCTAssertTrue(FoodLibrary.temel.contains { $0.ogunler.contains(.breakfast) })
+    }
+
+    func testOgunEtiketiKodlama() {
+        XCTAssertEqual(MealType.kodla([.snack, .breakfast]), "breakfast,snack")
+        XCTAssertEqual(MealType.coz("snack,breakfast,yok"), [.breakfast, .snack])
+        XCTAssertEqual(MealType.coz(""), [])
+    }
+
+    func testOzelYiyecekOgunleriEsitlemedeKorunur() {
+        let food = CustomFood(ownerID: "u1", name: "Pankek", servingLabel: "2 adet",
+                              calories: 200, protein: 6, carbs: 30, fat: 6, ogunler: [.breakfast])
+        XCTAssertEqual(food.libraryDTO.meals, "breakfast")
+        XCTAssertEqual(food.template.ogunler, [.breakfast])
+        let eski = CustomFood(ownerID: "u1", name: "Kek", servingLabel: "1 dilim", calories: 250, protein: 4, carbs: 35, fat: 10)
+        XCTAssertNil(eski.libraryDTO.meals)
+    }
+
+    func testSikTercihlerOgunBazindaSayar() {
+        let egg = FoodLibrary.template(forKey: "preset.boiled-egg")!
+        let cheese = FoodLibrary.template(forKey: "preset.white-cheese")!
+        let soup = FoodLibrary.template(forKey: "preset.lentil-soup")!
+        let gun = { (n: Double) in Date.now.addingTimeInterval(-n * 86_400) }
+        let kayitlar = [
+            MealEntry(ownerID: "u", date: gun(1), mealType: .breakfast, template: cheese, quantity: 1),
+            MealEntry(ownerID: "u", date: gun(2), mealType: .breakfast, template: egg, quantity: 1),
+            MealEntry(ownerID: "u", date: gun(3), mealType: .breakfast, template: egg, quantity: 2),
+            MealEntry(ownerID: "u", date: gun(1), mealType: .dinner, template: soup, quantity: 1),
+            MealEntry(ownerID: "u", date: gun(4), mealType: .dinner, template: soup, quantity: 1),
+            MealEntry(ownerID: "u", date: gun(5), mealType: .dinner, template: soup, quantity: 1)
+        ]
+        XCTAssertEqual(SikTercihler.hesapla(kayitlar, ogun: .breakfast).map(\.key), [egg.key, cheese.key], "çok yenen önde")
+        XCTAssertEqual(SikTercihler.hesapla(kayitlar, ogun: .dinner).map(\.key), [soup.key])
+        XCTAssertTrue(SikTercihler.hesapla(kayitlar, ogun: .snack).isEmpty)
+        XCTAssertEqual(SikTercihler.hesapla(kayitlar, ogun: .breakfast, sinir: 1).count, 1)
+    }
+
     func testMacroTargetsSplit() {
         let targets = CalorieCalculator.macroTargets(calories: 2_000, goal: .maintain)
         XCTAssertEqual(targets.proteinG, 100)

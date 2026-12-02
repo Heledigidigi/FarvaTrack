@@ -61,6 +61,15 @@ enum MealType: String, Codable, CaseIterable, Identifiable {
         default: return .snack
         }
     }
+
+    /// Öğün etiketlerini saklamak için "breakfast,snack" biçimi (sıra sabit).
+    static func kodla(_ ogunler: Set<MealType>) -> String {
+        allCases.filter(ogunler.contains).map(\.rawValue).joined(separator: ",")
+    }
+
+    static func coz(_ ham: String) -> Set<MealType> {
+        Set(ham.split(separator: ",").compactMap { MealType(rawValue: String($0)) })
+    }
 }
 
 enum MacroKind: CaseIterable, Identifiable {
@@ -97,6 +106,8 @@ struct FoodTemplate: Identifiable, Hashable {
     let protein: Double
     let carbs: Double
     let fat: Double
+    /// Hangi öğünlere yakıştığı. Kesin sınır değil: Yiyecek ekle'de yalnız sıralamayı etkiler.
+    var ogunler: Set<MealType> = []
 
     var id: String { key }
     var isCustom: Bool { key.hasPrefix("custom.") }
@@ -242,8 +253,14 @@ final class CustomFood {
     var carbs: Double
     var fat: Double
     var createdAt: Date
+    /// `MealType.kodla` biçiminde öğün etiketleri; eski kayıtlarda boş.
+    var ogunlerRaw: String = ""
 
-    init(ownerID: String, name: String, servingLabel: String, calories: Double, protein: Double, carbs: Double, fat: Double) {
+    init(
+        ownerID: String, name: String, servingLabel: String,
+        calories: Double, protein: Double, carbs: Double, fat: Double,
+        ogunler: Set<MealType> = []
+    ) {
         self.id = UUID()
         self.ownerID = ownerID
         self.name = name
@@ -253,13 +270,36 @@ final class CustomFood {
         self.carbs = carbs
         self.fat = fat
         self.createdAt = .now
+        self.ogunlerRaw = MealType.kodla(ogunler)
     }
+
+    var ogunler: Set<MealType> { MealType.coz(ogunlerRaw) }
 
     var template: FoodTemplate {
         FoodTemplate(
             key: "custom.\(id.uuidString)", name: name, servingLabel: servingLabel,
-            calories: calories, protein: protein, carbs: carbs, fat: fat
+            calories: calories, protein: protein, carbs: carbs, fat: fat, ogunler: ogunler
         )
+    }
+}
+
+// MARK: - Sık tercihler
+enum SikTercihler {
+    /// Bu öğünde en çok eklenen yiyecekler (çoktan aza; eşitlikte en son yenen önde). Değerler en son kayıttan alınır.
+    static func hesapla(_ kayitlar: [MealEntry], ogun: MealType, sinir: Int = 8) -> [FoodTemplate] {
+        var sayac: [String: (sayi: Int, son: Date, sablon: FoodTemplate)] = [:]
+        for kayit in kayitlar where kayit.mealType == ogun {
+            if let eski = sayac[kayit.foodKey] {
+                let yeni = kayit.date > eski.son
+                sayac[kayit.foodKey] = (eski.sayi + 1, max(eski.son, kayit.date), yeni ? kayit.template : eski.sablon)
+            } else {
+                sayac[kayit.foodKey] = (1, kayit.date, kayit.template)
+            }
+        }
+        return sayac.values
+            .sorted { $0.sayi != $1.sayi ? $0.sayi > $1.sayi : $0.son > $1.son }
+            .prefix(sinir)
+            .map(\.sablon)
     }
 }
 

@@ -1,10 +1,29 @@
 import Foundation
 
 /// Yaklaşık ortalama besin değerleri (1 porsiyon için). Marka ve tarife göre değişir.
+/// Yiyecek ekle yalnız `temel`i gösterir (2026-12-03); gerisini kullanıcı kendisi yazar.
+/// `all` eski kayıtların ve diyet içe aktarmanın eşleşmesi için duruyor.
 enum FoodLibrary {
     static func template(forKey key: String) -> FoodTemplate? {
         all.first { $0.key == key }
     }
+
+    /// Yiyecek ekle'de görünen az sayıda hazır yiyecek, yakıştığı öğünlerle.
+    static let temel: [FoodTemplate] = {
+        let b = MealType.breakfast, l = MealType.lunch, d = MealType.dinner, s = MealType.snack
+        let etiketler: [(String, Set<MealType>)] = [
+            ("boiled-egg", [b]), ("white-cheese", [b]), ("menemen", [b]), ("simit", [b, s]),
+            ("white-bread", [b, l, d]), ("oats", [b, s]), ("yogurt", [b, l, d, s]),
+            ("lentil-soup", [l, d]), ("chicken-breast", [l, d]), ("rice-pilaf", [l, d]),
+            ("pasta", [l, d]), ("shepherd-salad", [l, d]),
+            ("banana", [b, s]), ("apple", [s]), ("tea", [b, s])
+        ]
+        return etiketler.compactMap { slug, ogunler in
+            guard var sablon = template(forKey: "preset.\(slug)") else { return nil }
+            sablon.ogunler = ogunler
+            return sablon
+        }
+    }()
 
     private static func food(
         _ slug: String, _ name: String, _ serving: String,

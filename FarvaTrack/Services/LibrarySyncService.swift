@@ -20,6 +20,8 @@ struct LibraryItemDTO: Codable, Equatable, Identifiable {
     var protein: Double?
     var carbs: Double?
     var fat: Double?
+    /// Özel yiyeceğin öğün etiketleri (`MealType.kodla`); eski kayıtlarda yok.
+    var meals: String?
 
     // Egzersiz alanları
     var category: String?
@@ -38,7 +40,8 @@ extension CustomFood {
     var libraryDTO: LibraryItemDTO {
         LibraryItemDTO(
             id: LibraryID.customFood(id), kind: .customFood, name: name, updatedAt: createdAt,
-            servingLabel: servingLabel, calories: calories, protein: protein, carbs: carbs, fat: fat
+            servingLabel: servingLabel, calories: calories, protein: protein, carbs: carbs, fat: fat,
+            meals: ogunlerRaw.isEmpty ? nil : ogunlerRaw
         )
     }
 }
@@ -154,7 +157,8 @@ final class LibrarySynchronizer {
                   let calories = item.calories else { return false }
             let food = CustomFood(
                 ownerID: userID, name: item.name, servingLabel: item.servingLabel ?? "1 porsiyon",
-                calories: calories, protein: item.protein ?? 0, carbs: item.carbs ?? 0, fat: item.fat ?? 0
+                calories: calories, protein: item.protein ?? 0, carbs: item.carbs ?? 0, fat: item.fat ?? 0,
+                ogunler: MealType.coz(item.meals ?? "")
             )
             food.id = uuid
             food.createdAt = item.updatedAt

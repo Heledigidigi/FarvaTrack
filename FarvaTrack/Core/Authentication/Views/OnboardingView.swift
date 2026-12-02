@@ -225,7 +225,7 @@ struct OnboardingView: View {
                     SummaryTile(systemImage: "moon.stars.fill", title: "Uyku", value: rec.sleepHours.formatted(), unit: "saat/gece")
                 }
 
-                Text("Bazal metabolizma hızın yaklaşık \(rec.bmr) kcal, günlük toplam enerji harcaman ise yaklaşık \(rec.tdee) kcal. Bu değerler genel tahminlerdir.")
+                Text("Bazal metabolizma hızın yaklaşık \(rec.bmr) kcal, günlük toplam enerji harcaman ise yaklaşık \(rec.tdee) kcal.")
                     .font(.footnote)
                     .foregroundStyle(Color.ftTextSecondary)
             }

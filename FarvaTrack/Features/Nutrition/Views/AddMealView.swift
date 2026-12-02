@@ -1,6 +1,8 @@
 import SwiftUI
 import SwiftData
 
+/// Yiyecek ekle (klasik tasarım, 2026-12-03): kartsız, kâğıt zeminde. Üstte öğün sekmeleri; altında o öğünde
+/// en çok yenenler yana kaydırılır; listede seçili öğüne yakışanlar önde gelir (diğerleri gizlenmez).
 struct AddMealView: View {
     let viewModel: NutritionViewModel
 
@@ -16,18 +18,12 @@ struct AddMealView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Öğün", selection: $mealType) {
-                    ForEach(MealType.allCases) { Text($0.shortTitle).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Constants.Layout.screenPadding)
-                .padding(.vertical, 8)
-
+                baslik
                 if let ownerID = viewModel.currentUserID {
                     FoodPickerList(
                         ownerID: ownerID,
-                        searchText: searchText,
-                        mealType: mealType,
+                        searchText: $searchText,
+                        mealType: $mealType,
                         viewModel: viewModel,
                         onAdded: { dismiss() }
                     )
@@ -36,15 +32,26 @@ struct AddMealView: View {
                 }
             }
             .ftScreenBackground()
-            .navigationTitle("Yiyecek Ekle")
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: "Yiyecek ara")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Kapat") { dismiss() }
-                }
+            .toolbar(.hidden, for: .navigationBar)
+            .tint(KlasikRenk.vurgu)
+        }
+        .presentationBackground { ThemeBackground() }
+    }
+
+    private var baslik: some View {
+        ZStack {
+            Text("Yiyecek ekle").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.ftText)
+            HStack {
+                Button("Kapat") { dismiss() }
+                    .font(.system(size: 17))
+                    .foregroundStyle(KlasikRenk.vurgu)
+                    .frame(minHeight: 44)
+                Spacer()
             }
         }
+        .padding(.horizontal, 20)
+        .frame(height: 58)
+        .padding(.top, 6)
     }
 }
 
@@ -52,130 +59,205 @@ struct AddMealView: View {
 private struct FoodPickerList: View {
     @Query private var favorites: [FavoriteFood]
     @Query private var customFoods: [CustomFood]
-    @Query private var recentEntries: [MealEntry]
+    @Query private var gecmis: [MealEntry]
 
-    let searchText: String
-    let mealType: MealType
+    @Binding var searchText: String
+    @Binding var mealType: MealType
     let viewModel: NutritionViewModel
     let onAdded: () -> Void
+    @FocusState private var aramada: Bool
 
     init(
         ownerID: String,
-        searchText: String,
-        mealType: MealType,
+        searchText: Binding<String>,
+        mealType: Binding<MealType>,
         viewModel: NutritionViewModel,
         onAdded: @escaping () -> Void
     ) {
         _favorites = Query(filter: #Predicate<FavoriteFood> { $0.ownerID == ownerID }, sort: \.name)
         _customFoods = Query(filter: #Predicate<CustomFood> { $0.ownerID == ownerID }, sort: \.name)
 
+        // Sık tercihler için son 90 gün yeter.
+        let since = Calendar.current.date(byAdding: .day, value: -90, to: Date.now.startOfDay) ?? .distantPast
         var descriptor = FetchDescriptor<MealEntry>(
-            predicate: #Predicate { $0.ownerID == ownerID },
+            predicate: #Predicate { $0.ownerID == ownerID && $0.date >= since },
             sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
-        descriptor.fetchLimit = 40
-        _recentEntries = Query(descriptor)
+        descriptor.fetchLimit = 600
+        _gecmis = Query(descriptor)
 
-        self.searchText = searchText
-        self.mealType = mealType
+        _searchText = searchText
+        _mealType = mealType
         self.viewModel = viewModel
         self.onAdded = onAdded
     }
 
-    private var recentTemplates: [FoodTemplate] {
-        var seen = Set<String>()
-        let unique = recentEntries.compactMap { seen.insert($0.foodKey).inserted ? $0.template : nil }
-        return Array(unique.prefix(8))
+    /// Seçili öğüne yakışanlar önde, sonra diğerleri; her grup kendi içinde ada göre.
+    private func sirala(_ sablonlar: [FoodTemplate]) -> [FoodTemplate] {
+        sablonlar.sorted { a, b in
+            let ua = a.ogunler.contains(mealType), ub = b.ogunler.contains(mealType)
+            if ua != ub { return ua }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
     }
 
     var body: some View {
         let query = searchText.trimmed
+        let hepsi = customFoods.map(\.template) + FoodLibrary.temel
+        let liste = sirala(query.isEmpty ? hepsi : hepsi.filter { $0.name.localizedCaseInsensitiveContains(query) })
+        let sik = query.isEmpty ? SikTercihler.hesapla(gecmis, ogun: mealType) : []
 
-        List {
+        KlasikAyarKaydirma {
+            ScrollView(.horizontal) {
+                KlasikSekmeler(
+                    secenekler: MealType.allCases.map { ($0, $0.shortTitle) },
+                    secili: $mealType,
+                    renk: KlasikRenk.vurgu
+                )
+            }
+            .scrollIndicators(.hidden)
+            .padding(.top, 2)
+
+            if !sik.isEmpty {
+                AyarBolumu(metin: "Sık tercihlerin")
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(sik) { sikKart($0) }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+
+            arama
+                .padding(.top, sik.isEmpty ? 14 : 22)
+
+            if query.isEmpty && !favorites.isEmpty {
+                AyarBolumu(metin: "Favoriler")
+                ForEach(favorites.map(\.template)) { satir($0) }
+            }
+
             if query.isEmpty {
-                if !favorites.isEmpty {
-                    Section("Favoriler") { rows(favorites.map(\.template)) }
+                AyarBolumu(metin: "Yiyecekler")
+            }
+            ForEach(liste) { satir($0) }
+
+            NavigationLink {
+                CreateFoodView(viewModel: viewModel, baslangicAdi: query, ogun: mealType)
+            } label: {
+                AyarGecisSatiri(baslik: "Kendi yiyeceğini yaz", renk: KlasikRenk.vurgu)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+        }
+        .animation(.easeInOut(duration: 0.2), value: mealType)
+    }
+
+    // MARK: Parçalar
+
+    private var arama: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(KlasikRenk.eksen)
+            TextField("Yiyecek ara", text: $searchText)
+                .focused($aramada)
+                .autocorrectionDisabled()
+                .foregroundStyle(Color.ftText)
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(KlasikRenk.soluk)
                 }
-                if !recentTemplates.isEmpty {
-                    Section("Son Kullanılanlar") { rows(recentTemplates) }
-                }
-                Section {
-                    NavigationLink {
-                        CreateFoodView(viewModel: viewModel)
-                    } label: {
-                        Label("Kendi yiyeceğini oluştur", systemImage: "plus.circle.fill")
-                            .foregroundStyle(Color.ftAccentLight)
-                    }
-                    .listRowBackground(Color.ftCard)
-                }
-                if !customFoods.isEmpty {
-                    Section("Özel Yiyeceklerim") {
-                        ForEach(customFoods) { food in
-                            row(food.template)
-                                .swipeActions {
-                                    Button(role: .destructive) {
-                                        viewModel.deleteCustomFood(food)
-                                    } label: {
-                                        Label("Sil", systemImage: "trash")
-                                    }
-                                }
-                        }
-                    }
-                }
-                Section("Tüm Yiyecekler") { rows(FoodLibrary.all) }
-            } else {
-                let results = (customFoods.map(\.template) + FoodLibrary.all)
-                    .filter { $0.name.localizedCaseInsensitiveContains(query) }
-                if results.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                        .listRowBackground(Color.clear)
-                } else {
-                    Section { rows(results) }
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Aramayı temizle")
             }
         }
-        .scrollContentBackground(.hidden)
-    }
-
-    private func rows(_ templates: [FoodTemplate]) -> some View {
-        ForEach(templates) { template in
-            row(template)
+        .font(.system(size: 17))
+        .frame(minHeight: 46)
+        .overlay(alignment: .bottom) {
+            FircaCizgiSekli(kalinlik: 1, tohum: 263).fill(KlasikRenk.tik.opacity(0.7)).frame(height: 4)
         }
     }
 
-    private func row(_ template: FoodTemplate) -> some View {
+    /// Yana kaydırılan sık tercih: ad ve kalori, ince mürekkep çerçevede.
+    private func sikKart(_ sablon: FoodTemplate) -> some View {
         NavigationLink {
-            FoodDetailView(
-                template: template,
-                viewModel: viewModel,
-                quantity: 1,
-                mealType: mealType,
-                submitTitle: "Ekle",
-                showsMealPicker: false,
-                onDelete: nil,
-                onSubmit: { quantity, type in
-                    try viewModel.addMeal(
-                        template: template, quantity: quantity, mealType: type, day: viewModel.selectedDate
-                    )
-                    onAdded()
-                }
-            )
+            detay(sablon)
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(template.name).font(.body)
-                    Text(template.servingLabel)
-                        .font(.caption)
-                        .foregroundStyle(Color.ftTextSecondary)
-                }
-                Spacer()
-                Text("\(Int(template.calories.rounded())) kcal")
-                    .font(.subheadline.monospacedDigit())
+            VStack(alignment: .leading, spacing: 3) {
+                Text(sablon.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.ftText)
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.leading)
+                Text("\(Int(sablon.calories.rounded())) kcal")
+                    .font(.system(size: 13).monospacedDigit())
                     .foregroundStyle(Color.ftTextSecondary)
             }
-            .accessibilityElement(children: .combine)
+            .frame(width: 118, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(KlasikRenk.hedefCizgisi.opacity(0.8), lineWidth: 1))
+            .contentShape(Rectangle())
         }
-        .listRowBackground(Color.ftCard)
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Kartsız satır: ad, porsiyon, kalori. Özel yiyecek basılı tutunca silinir.
+    @ViewBuilder
+    private func satir(_ sablon: FoodTemplate) -> some View {
+        let ozel = sablon.isCustom ? customFoods.first { $0.template.key == sablon.key } : nil
+        NavigationLink {
+            detay(sablon)
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sablon.name)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.ftText)
+                    Text(sablon.servingLabel)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.ftTextSecondary)
+                }
+                Spacer(minLength: 8)
+                Text("\(Int(sablon.calories.rounded())) kcal")
+                    .font(.system(size: 14).monospacedDigit())
+                    .foregroundStyle(Color.ftTextSecondary)
+                KlasikOk()
+            }
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .contextMenu {
+            if let ozel {
+                Button(role: .destructive) {
+                    viewModel.deleteCustomFood(ozel)
+                } label: {
+                    Label("Sil", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    private func detay(_ sablon: FoodTemplate) -> some View {
+        FoodDetailView(
+            template: sablon,
+            viewModel: viewModel,
+            quantity: 1,
+            mealType: mealType,
+            submitTitle: "Ekle",
+            showsMealPicker: false,
+            onDelete: nil,
+            onSubmit: { quantity, type in
+                try viewModel.addMeal(
+                    template: sablon, quantity: quantity, mealType: type, day: viewModel.selectedDate
+                )
+                onAdded()
+            }
+        )
     }
 }
 
@@ -376,13 +458,21 @@ struct CreateFoodView: View {
     let viewModel: NutritionViewModel
 
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
+    @State private var name: String
     @State private var servingLabel = "1 porsiyon"
     @State private var calories: Double?
     @State private var protein: Double?
     @State private var carbs: Double?
     @State private var fat: Double?
+    @State private var ogunler: Set<MealType>
     @State private var errorMessage: String?
+
+    /// Aramada bulunamayan ad ve açık öğün hazır gelir.
+    init(viewModel: NutritionViewModel, baslangicAdi: String = "", ogun: MealType? = nil) {
+        self.viewModel = viewModel
+        _name = State(initialValue: baslangicAdi)
+        _ogunler = State(initialValue: ogun.map { [$0] } ?? [])
+    }
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -400,6 +490,14 @@ struct CreateFoodView: View {
                 TextField("Porsiyon (örn. 1 dilim, 100 g)", text: $servingLabel)
             }
 
+            Section("Öğün") {
+                HStack(spacing: 8) {
+                    ForEach(MealType.allCases) { tur in
+                        ogunDugmesi(tur)
+                    }
+                }
+            }
+
             Section {
                 numberRow("Kalori (kcal)", value: $calories)
                 numberRow("Protein (g)", value: $protein)
@@ -408,7 +506,7 @@ struct CreateFoodView: View {
             } header: {
                 Text("1 porsiyondaki değerler")
             } footer: {
-                Text("Kalori boş bırakılırsa makrolardan hesaplanır (protein ve karbonhidrat 4, yağ 9 kcal/g). Değerleri paket etiketindeki porsiyona göre gir.")
+                Text("Kalori boşsa makrolardan hesaplanır.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -433,6 +531,26 @@ struct CreateFoodView: View {
         }
     }
 
+    /// Birden fazla seçilebilir; seçim yalnız Yiyecek ekle'deki sıralamayı etkiler.
+    private func ogunDugmesi(_ tur: MealType) -> some View {
+        let secili = ogunler.contains(tur)
+        return Button {
+            Haptics.selection()
+            if secili { ogunler.remove(tur) } else { ogunler.insert(tur) }
+        } label: {
+            Text(tur.shortTitle)
+                .font(.subheadline.weight(secili ? .semibold : .regular))
+                .foregroundStyle(secili ? KlasikRenk.vurgu : Color.ftTextSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(secili ? KlasikRenk.vurgu.opacity(0.1) : Color.clear, in: Capsule())
+                .overlay(Capsule().stroke(secili ? KlasikRenk.vurgu : KlasikRenk.soluk.opacity(0.5), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(secili ? [.isSelected] : [])
+    }
+
     private func numberRow(_ title: String, value: Binding<Double?>) -> some View {
         LabeledContent(title) {
             TextField("0", value: value, format: .number)
@@ -447,7 +565,7 @@ struct CreateFoodView: View {
         do {
             try viewModel.createCustomFood(
                 name: name, servingLabel: servingLabel,
-                calories: kcal, protein: p, carbs: c, fat: f
+                calories: kcal, protein: p, carbs: c, fat: f, ogunler: ogunler
             )
             dismiss()
         } catch {

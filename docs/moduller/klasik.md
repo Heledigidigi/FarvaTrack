@@ -20,3 +20,5 @@ Klasik tasarımlı bir ekranda çalışırken oku.
 - Sohbet: varsayılan baloncukta gelen mesaj yazısı ve sesli mesaj ikonları `ftText` (giden vurgu zeminde beyaz).
 
 **Sohbet paneli ve galeri (2026-11-25)**
+
+- Beslenme sadeleştirme (2026-12-03): öğün başlıkları tek satır, dokununca açılır (açılışta yalnız `MealType.suggested()` açık; ekleme yapılan öğün kendiliğinden açılır). Yiyecek ekle kartsız (Egzersiz ekle düzeni): öğün sekmeleri, "Sık tercihlerin" (`SikTercihler`, son 90 gün, o öğünde en çok yenen), arama, liste. Hazır liste `FoodLibrary.temel` (15, öğün etiketli); `FoodLibrary.all` eski kayıt/diyet eşleşmesi için gizli duruyor. Özel yiyecekte öğün etiketi `CustomFood.ogunlerRaw` (kütüphane DTO'sunda `meals`); etiketler yalnız sıralamayı etkiler. `HalkaliAvatar`: fotoğraf halkanın ortasına kadar (çerçeve). Sorumluluk dipnotları (beslenme, ayarlar, profil, egzersiz rehberi, kurulum) kaldırıldı; süs metni eklenmez.

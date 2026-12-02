@@ -82,7 +82,6 @@ struct SettingsView: View {
             AyarSatiri(baslik: "Sürüm") {
                 Text(appVersion).monospacedDigit().foregroundStyle(Color.ftTextSecondary)
             }
-            AyarDipnotu(metin: "FarvaTrack sağlık verilerini genel takip amacıyla gösterir; tıbbi teşhis veya tedavi yerine geçmez.")
         }
         .toggleStyle(.klasik)
         .klasikEkran("Ayarlar")

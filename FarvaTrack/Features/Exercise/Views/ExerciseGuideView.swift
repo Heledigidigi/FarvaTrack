@@ -65,8 +65,6 @@ struct ExerciseGuideView: View {
                             Label("YouTube'da örnek videolara bak", systemImage: "play.rectangle.fill")
                         }
                     }
-                } footer: {
-                    Text("Bu bilgiler genel rehber niteliğindedir. Ağrı hissedersen hareketi bırak; yeni başlıyorsan bir antrenörden destek almak iyi olur.")
                 }
                 .listRowBackground(Color.ftCard)
             }

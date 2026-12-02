@@ -121,7 +121,8 @@ final class NutritionViewModel {
     @discardableResult
     func createCustomFood(
         name: String, servingLabel: String,
-        calories: Double, protein: Double, carbs: Double, fat: Double
+        calories: Double, protein: Double, carbs: Double, fat: Double,
+        ogunler: Set<MealType> = []
     ) throws -> FoodTemplate {
         guard let context, let userID else { throw AppError.notAuthenticated }
 
@@ -137,7 +138,8 @@ final class NutritionViewModel {
         let existing = (try? context.fetch(
             FetchDescriptor<CustomFood>(predicate: #Predicate { $0.ownerID == userID })
         )) ?? []
-        let taken = FoodLibrary.all.map(\.name) + existing.map(\.name)
+        // Yalnız görünen hazırlarla çakışma engellenir; gizli eski hazırların adı (ör. İskender) serbest.
+        let taken = FoodLibrary.temel.map(\.name) + existing.map(\.name)
         guard !taken.contains(where: { $0.caseInsensitiveCompare(cleanName) == .orderedSame }) else {
             throw AppError.invalidInput("Bu isimde bir yiyecek zaten var.")
         }
@@ -145,7 +147,7 @@ final class NutritionViewModel {
         let serving = servingLabel.trimmed.isEmpty ? "1 porsiyon" : servingLabel.trimmed
         let food = CustomFood(
             ownerID: userID, name: cleanName, servingLabel: serving,
-            calories: calories, protein: protein, carbs: carbs, fat: fat
+            calories: calories, protein: protein, carbs: carbs, fat: fat, ogunler: ogunler
         )
         context.insert(food)
         try commit()

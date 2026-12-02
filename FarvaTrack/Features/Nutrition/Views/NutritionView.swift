@@ -202,49 +202,84 @@ private struct NutritionDayContent<Baslik: View>: View {
             ForEach(MealType.allCases) { type in
                 mealSection(type)
             }
-
-            AyarDipnotu(metin: "Besin değerleri yaklaşık ortalamalardır; marka ve tarife göre değişebilir. Hedefler genel önerilerdir, kişisel beslenme planı yerine geçmez.")
-                .padding(.top, 22)
         }
         .animation(.easeOut(duration: 0.25), value: entries.map(\.id))
+        .onChange(of: entries.count) { eski, yeni in
+            // Yeni eklenen kaydın öğünü kendiliğinden açılır (gün değişince açılmaz: kayıtlar yeni değil).
+            guard yeni > eski else { return }
+            let sinir = Date.now.addingTimeInterval(-15)
+            for entry in entries where entry.createdAt > sinir {
+                acikOgunler.insert(entry.mealType)
+            }
+        }
     }
+
+    /// Öğün başlığı tek satırdır; dokununca yiyecekler açılır. Açılışta yalnız saatine göre şimdiki öğün açık.
+    @State private var acikOgunler: Set<MealType> = [MealType.suggested()]
 
     @ViewBuilder
     private func mealSection(_ type: MealType) -> some View {
         let items = entries.filter { $0.mealType == type }
         let kcal = Int(items.reduce(0) { $0 + $1.calories }.rounded())
+        let acik = acikOgunler.contains(type)
 
         HStack(spacing: 10) {
-            FircaCemberSekli(kalinlik: 3.5, tohum: type.title.count)
-                .fill(type.tabakRengi)
-                .frame(width: 10, height: 10)
-                .accessibilityHidden(true)
-            Text(type.shortTitle)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color.ftText)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            Text(kcal > 0 ? "\(kcal) kcal" : "henüz yok")
-                .font(.system(size: 14))
-                .foregroundStyle(kcal > 0 ? Color.ftTextSecondary : KlasikRenk.soluk)
-                .monospacedDigit()
+            Button {
+                guard !items.isEmpty else { return }
+                Haptics.selection()
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    if acik { acikOgunler.remove(type) } else { acikOgunler.insert(type) }
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    FircaCemberSekli(kalinlik: 3.5, tohum: type.title.count)
+                        .fill(type.tabakRengi)
+                        .frame(width: 10, height: 10)
+                        .accessibilityHidden(true)
+                    Text(type.shortTitle)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.ftText)
+                    Spacer(minLength: 8)
+                    Text(kcal > 0 ? "\(kcal) kcal" : "henüz yok")
+                        .font(.system(size: 14))
+                        .foregroundStyle(kcal > 0 ? Color.ftTextSecondary : KlasikRenk.soluk)
+                        .monospacedDigit()
+                    if !items.isEmpty {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(KlasikRenk.soluk)
+                            .rotationEffect(.degrees(acik ? 0 : -90))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(items.isEmpty ? "" : (acik ? "açık" : "kapalı"))
+            .accessibilityHint(items.isEmpty ? "" : "Yiyecekleri göstermek ya da gizlemek için çift dokun")
+
             KlasikSimgeDugmesi(simge: .ekle, etiket: "\(type.title) için yiyecek ekle") { onAdd(type) }
                 .padding(.trailing, -6)
         }
-        .padding(.top, 18)
+        .padding(.top, 14)
 
-        ForEach(items) { entry in
-            Button { onEdit(entry) } label: {
-                MealRow(entry: entry)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                Button(role: .destructive) {
-                    viewModel.delete(entry)
-                } label: {
-                    Label("Sil", systemImage: "trash")
+        if acik {
+            ForEach(items) { entry in
+                Button { onEdit(entry) } label: {
+                    MealRow(entry: entry)
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button(role: .destructive) {
+                        viewModel.delete(entry)
+                    } label: {
+                        Label("Sil", systemImage: "trash")
+                    }
                 }
             }
+            .transition(.opacity.combined(with: .move(edge: .top)))
         }
     }
 }
