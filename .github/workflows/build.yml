@@ -41,8 +41,10 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.skip != 'true'
-    runs-on: macos-15
-    timeout-minutes: 60
+    # Arm64 (Apple Silicon) makineleri sık sık kapasite yüzünden alınamıyor ("not acquired by Runner");
+    # Intel makine daha yavaş ama kuyrukta kalmıyor. Kapasite düzelince macos-15'e dönülebilir.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
 
     steps:
       - name: Kodlari Cek
