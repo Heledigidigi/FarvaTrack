@@ -6,6 +6,7 @@ struct DashboardView: View {
     @Environment(LiveWorkoutViewModel.self) private var live
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = DashboardViewModel()
+    @State private var showProfile = false
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { viewModel.hasError }, set: { viewModel.hasError = $0 })
@@ -53,6 +54,9 @@ struct DashboardView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: AppRoute.self) { route in
                 route.destination
+            }
+            .navigationDestination(isPresented: $showProfile) {
+                ProfileView()
             }
         }
         .onChange(of: auth.currentUser, initial: true) { _, user in
@@ -132,31 +136,17 @@ struct DashboardView: View {
 
             Spacer()
 
+            // Profil sekme değil: halkalı avatara dokununca düz profil ekranı açılır.
             Button {
                 Haptics.impact(.light)
-                router.select(.profile)
+                showProfile = true
             } label: {
-                madalyon
+                HalkaliAvatar(name: auth.currentUser?.displayName ?? "", photoURL: auth.currentUser?.photoURL, boy: 58)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Profil")
+            .accessibilityHint("Profili, ayarları ve istatistikleri açar")
         }
-    }
-
-    /// Profil fotoğrafı için oval madalyon çerçeve.
-    private var madalyon: some View {
-        ZStack {
-            Ellipse().fill(Color(hex: "#EADBBB"))
-                .frame(width: 50, height: 62)
-            AvatarView(name: auth.currentUser?.displayName ?? "", photoURL: auth.currentUser?.photoURL)
-                .frame(width: 40, height: 52)
-                .clipShape(Ellipse())
-            Ellipse().stroke(Color(hex: "#7A5C3C"), lineWidth: 0.9)
-                .frame(width: 50, height: 62)
-            Ellipse().stroke(Color(hex: "#7A5C3C"), lineWidth: 0.5)
-                .frame(width: 41, height: 53)
-        }
-        .murekkepGolgesi()
     }
 
     // MARK: - Günlük halkalar (fırça halkası)

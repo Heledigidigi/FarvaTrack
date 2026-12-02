@@ -23,26 +23,29 @@ struct ChatView: View {
             .navigationTitle("Sohbetler")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        Haptics.impact(.light)
-                        showAddFriend = true
-                    } label: {
-                        Image(systemName: "person.badge.plus")
-                            .overlay(alignment: .topTrailing) {
-                                if hub.incomingRequestCount > 0 {
-                                    Text("\(hub.incomingRequestCount)")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 4)
-                                        .frame(minWidth: 16, minHeight: 16)
-                                        .background(Color.ftAccent, in: Capsule())
-                                        .offset(x: 10, y: -8)
+                // Hiç arkadaş yokken sağ üstte düğme olmaz; boş ekrandaki kedinin yanındaki düğme yeter.
+                if !showsEmptyState {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            Haptics.impact(.light)
+                            showAddFriend = true
+                        } label: {
+                            Image(systemName: "person.badge.plus")
+                                .overlay(alignment: .topTrailing) {
+                                    if hub.incomingRequestCount > 0 {
+                                        Text("\(hub.incomingRequestCount)")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 4)
+                                            .frame(minWidth: 16, minHeight: 16)
+                                            .background(Color.ftAccent, in: Capsule())
+                                            .offset(x: 10, y: -8)
+                                    }
                                 }
-                            }
+                        }
+                        .accessibilityLabel("Arkadaş ekle")
+                        .accessibilityValue(hub.incomingRequestCount > 0 ? "\(hub.incomingRequestCount) arkadaşlık isteği" : "")
                     }
-                    .accessibilityLabel("Arkadaş ekle")
-                    .accessibilityValue(hub.incomingRequestCount > 0 ? "\(hub.incomingRequestCount) arkadaşlık isteği" : "")
                 }
             }
             .ftScreenBackground()
@@ -102,6 +105,11 @@ struct ChatView: View {
                 hub.tick()
             }
         }
+    }
+
+    /// Henüz hiç arkadaş yok (liste yüklendikten sonra): kara kedili boş ekran gösterilir.
+    private var showsEmptyState: Bool {
+        hub.hasLoadedRooms && hub.friendRooms.isEmpty
     }
 
     /// Not sohbeti yoksa tek dokunuşla açılır ve hemen geçilir.
@@ -334,6 +342,9 @@ private struct ThemeOrAppBackground: ViewModifier {
 
 // MARK: - Sohbet listesi
 
+/// Sohbet listesi (klasik tasarım, 2026-12-02): kart yok, satırlar kâğıt zeminde, aralarında fırça ayırıcı.
+/// Avatarlar fırça halkalı; çevrimiçi yalnız yeşil noktayla gösterilir. "Kendime not" yalnız en az bir
+/// arkadaş varken görünür; hiç arkadaş yokken kara kedili boş ekran gelir.
 struct ChatRoomListView: View {
     @Environment(ChatHub.self) private var hub
     var onOpenPersonal: () -> Void = {}
@@ -342,181 +353,254 @@ struct ChatRoomListView: View {
     var body: some View {
         let rooms = hub.friendRooms
         let incoming = hub.friends.incoming
+        let bos = rooms.isEmpty && hub.hasLoadedRooms
 
-        List {
-            if !incoming.isEmpty {
-                Section("Arkadaşlık istekleri") {
-                    ForEach(incoming) { request in
-                        FriendRequestRow(request: request, friends: hub.friends)
-                    }
-                }
-                .listRowBackground(Color.ftCard)
-            }
-
-            Section {
-                Button(action: onOpenPersonal) {
-                    ChatRoomRow(viewModel: hub.personal)
-                        .overlay(alignment: .trailing) {
-                            if hub.isCreatingPersonal { ProgressView().controlSize(.small) }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(hub.personal.phase == .ready ? "Kendine not sohbetini açar" : "Kendine not sohbeti oluşturur")
-
-                ForEach(rooms, id: \.pinnedChatID) { model in
-                    if let chatID = model.pinnedChatID {
-                        NavigationLink(value: ChatDestination.room(chatID)) {
-                            ChatRoomRow(viewModel: model)
-                        }
-                    }
-                }
-            }
-            .listRowBackground(Color.ftCard)
-
-            if rooms.isEmpty, hub.hasLoadedRooms {
-                Section {
+        Group {
+            if bos && incoming.isEmpty {
+                // Yalnız boş ekran: listeye gerek yok.
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0).frame(maxHeight: 210)
                     NoFriendsView(onAdd: onAddFriend)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    if !incoming.isEmpty {
+                        ForEach(incoming) { request in
+                            ChatFriendRequestRow(request: request, friends: hub.friends)
+                                .klasikListeSatiri()
+                        }
+                        FircaAyirici(tohum: 2)
+                            .klasikListeSatiri(ust: 4, alt: 8)
+                    }
+
+                    if bos {
+                        NoFriendsView(onAdd: onAddFriend)
+                            .padding(.top, 40)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    } else if !rooms.isEmpty {
+                        Button(action: onOpenPersonal) {
+                            ChatRoomRow(viewModel: hub.personal)
+                                .overlay(alignment: .trailing) {
+                                    if hub.isCreatingPersonal { ProgressView().controlSize(.small) }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(hub.personal.phase == .ready ? "Kendine not sohbetini açar" : "Kendine not sohbeti oluşturur")
+                        .klasikListeSatiri(ayirici: true)
+
+                        ForEach(Array(rooms.enumerated()), id: \.element.pinnedChatID) { index, model in
+                            if let chatID = model.pinnedChatID {
+                                NavigationLink(value: ChatDestination.room(chatID)) {
+                                    ChatRoomRow(viewModel: model)
+                                }
+                                .klasikListeSatiri(ayirici: index < rooms.count - 1)
+                            }
+                        }
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
-        .scrollContentBackground(.hidden)
         .animation(.easeOut(duration: 0.25), value: rooms.map(\.pinnedChatID))
         .animation(.easeOut(duration: 0.25), value: incoming.map(\.id))
     }
 }
 
-/// Henüz arkadaş yokken: sağ üstteki düğmeyi gösteren küçük figür ve konuşma balonu.
-/// (Maskotun asıl tasarımı sonra yapılacak; şimdilik yer tutucu bir kedi silüeti.)
-struct NoFriendsView: View {
-    var onAdd: () -> Void = {}
-    @State private var bounce = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+private extension View {
+    /// Kâğıt zeminde kartsız liste satırı; istenirse altında, yazının hizasından başlayan fırça ayırıcı.
+    func klasikListeSatiri(ayirici: Bool = false, ust: CGFloat = 6, alt: CGFloat = 6) -> some View {
+        self
+            .padding(.bottom, ayirici ? 8 : 0)
+            .overlay(alignment: .bottomLeading) {
+                if ayirici {
+                    FircaAyirici(tohum: 5)
+                        .padding(.leading, 64)
+                }
+            }
+            .listRowInsets(EdgeInsets(top: ust, leading: Constants.Layout.screenPadding, bottom: alt, trailing: Constants.Layout.screenPadding))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// Sohbet listesindeki arkadaşlık isteği: halkalı avatar, ad, reddet (ince halka) ve kabul (mum mühür).
+struct ChatFriendRequestRow: View {
+    let request: FriendRequest
+    let friends: FriendsViewModel
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            // Sağ üste doğru kıvrılan ok.
-            PointingArrow()
-                .stroke(Color.ftAccentLight.opacity(0.8), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [6, 6]))
-                .frame(width: 90, height: 70)
-                .offset(y: bounce ? -4 : 2)
-                .padding(.trailing, 18)
-                .accessibilityHidden(true)
-
-            HStack(alignment: .bottom, spacing: 10) {
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text("Şu an hiç arkadaşın yok")
-                        .font(.headline)
-                    Text("İstersen buradan ekleyebilirsin!")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.ftTextSecondary)
+        let busy = friends.busy.contains(request.from.userID)
+        let ad = request.from.displayName.isEmpty ? "@\(request.from.username)" : request.from.displayName
+        HStack(spacing: 12) {
+            HalkaliAvatar(name: request.from.displayName, photoURL: request.from.photoURL, boy: 52)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ad)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(KlasikRenk.murekkep)
+                    .lineLimit(1)
+                Text("seni eklemek istiyor")
+                    .font(.system(size: 14))
+                    .foregroundStyle(KlasikRenk.ikincil)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 4)
+            if busy {
+                ProgressView().controlSize(.small)
+            } else {
+                Button {
+                    Task { await friends.remove(request) }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(KlasikRenk.ikincil)
+                        .frame(width: 34, height: 34)
+                        .overlay(Circle().strokeBorder(KlasikRenk.ikincil.opacity(0.6), lineWidth: 1.3))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .multilineTextAlignment(.trailing)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color.ftCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(ad) isteğini reddet")
 
-                // Yer tutucu maskot: parmağıyla (patisiyle) yukarıyı gösteren kedi.
-                Image(systemName: "cat.fill")
-                    .font(.system(size: 54))
-                    .foregroundStyle(Color.ftAccentLight)
-                    .rotationEffect(.degrees(bounce ? -6 : 4), anchor: .bottom)
-                    .accessibilityHidden(true)
+                Button {
+                    Haptics.impact(.light)
+                    Task { _ = await friends.accept(request) }
+                } label: {
+                    MumMuhur(boy: 36) {
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold))
+                    }
+                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(ad) isteğini kabul et")
             }
-
-            Button {
-                Haptics.impact(.light)
-                onAdd()
-            } label: {
-                Label("Arkadaş ekle", systemImage: "person.badge.plus")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.bordered)
-            .tint(Color.ftAccentLight)
-            .padding(.top, 8)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Şu an hiç arkadaşın yok. Sağ üstteki düğmeden arkadaş ekleyebilirsin.")
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { bounce = true }
+        .frame(minHeight: 60)
+    }
+}
+
+/// Henüz arkadaş yokken: sola yaslı kara kedi (başındaki bekleme simgesi adım adım döner),
+/// sağında kısa metin ve ortalanmış "Arkadaş ekle" düğmesi.
+struct NoFriendsView: View {
+    var onAdd: () -> Void = {}
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 38) {
+            BekleyenKaraKedi()
+            VStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Henüz kimse yok")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(KlasikRenk.murekkep)
+                    Text("Burası biraz yalnız kaldı 😿")
+                        .font(.system(size: 14))
+                        .foregroundStyle(KlasikRenk.ikincil)
+                }
+                .fixedSize()
+                Button {
+                    Haptics.impact(.light)
+                    onAdd()
+                } label: {
+                    Label("Arkadaş ekle", systemImage: "person.badge.plus")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color(hex: "#8E2A22"))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .overlay(Capsule().strokeBorder(Color(hex: "#8E2A22").opacity(0.7), lineWidth: 1.3))
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Kara kedi + başındaki bekleme simgesi. Simge ayrı görsel; 1,2 saniyede sekiz adımda bir tur döner.
+/// Hareket azaltma açıksa durur.
+struct BekleyenKaraKedi: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Kedi 120 × 125 pt; simgenin merkezi kedinin içinde (110.9, 29.1) noktasında.
+    private let kediBoyu = CGSize(width: 120, height: 125)
+    private let simgeBoyu: CGFloat = 31.4
+    private let simgeMerkezi = CGPoint(x: 110.9, y: 29.1)
+    private static let adimSuresi = 1.2 / 8
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Image("KaraKedi")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: kediBoyu.width, height: kediBoyu.height)
+            simge
+                .frame(width: simgeBoyu, height: simgeBoyu)
+                .offset(x: simgeMerkezi.x - simgeBoyu / 2, y: simgeMerkezi.y - simgeBoyu / 2)
+        }
+        .frame(width: kediBoyu.width, height: kediBoyu.height, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var simge: some View {
+        if reduceMotion {
+            Image("KaraKediSimge").resizable().interpolation(.high)
+        } else {
+            TimelineView(.periodic(from: .now, by: Self.adimSuresi)) { context in
+                let adim = Int(context.date.timeIntervalSinceReferenceDate / Self.adimSuresi) % 8
+                Image("KaraKediSimge")
+                    .resizable()
+                    .interpolation(.high)
+                    .rotationEffect(.degrees(Double(adim) * 45))
+            }
         }
     }
 }
 
-/// Aşağıdan yukarı sağa kıvrılan ok (ucu sağ üstü gösterir).
-private struct PointingArrow: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let start = CGPoint(x: rect.minX + 6, y: rect.maxY)
-        let end = CGPoint(x: rect.maxX - 4, y: rect.minY + 4)
-        path.move(to: start)
-        path.addQuadCurve(to: end, control: CGPoint(x: rect.minX + 10, y: rect.minY + 6))
-        // Ok ucu.
-        path.move(to: CGPoint(x: end.x - 14, y: end.y - 6))
-        path.addLine(to: end)
-        path.addLine(to: CGPoint(x: end.x - 10, y: end.y + 12))
-        return path
-    }
-}
-
+/// Sohbet listesindeki satır: halkalı avatar (çevrimiçiyse yeşil nokta), ad, saat, son mesaj, mühürlü okunmamış sayısı.
 struct ChatRoomRow: View {
     let viewModel: ChatViewModel
 
     var body: some View {
+        let okunmamis = viewModel.unreadCount > 0
         HStack(spacing: 12) {
-            if viewModel.phase == .ready, viewModel.kind == .partner {
-                PresenceAvatarView(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL,
-                                   presence: viewModel.partnerPresence, size: 46)
-                    .accessibilityHidden(true)
-            } else if viewModel.phase == .ready, viewModel.partnerPhotoURL != nil {
-                AvatarView(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL)
-                    .frame(width: 46, height: 46)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "note.text")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 18, height: 18)
-                            .background(Color.ftCardElevated, in: Circle())
-                            .overlay(Circle().strokeBorder(Color.ftBackground, lineWidth: 2))
-                    }
-                    .accessibilityHidden(true)
-            } else {
-                Image(systemName: viewModel.kind == .personal ? "note.text" : "person.fill")
-                    .font(.title3)
-                    .foregroundStyle(.white)
-                    .frame(width: 46, height: 46)
-                    .background(viewModel.kind == .personal ? Color.ftCardElevated : Color.ftAccent, in: Circle())
-                    .accessibilityHidden(true)
-            }
+            avatar
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(title).font(.headline).lineLimit(1)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(KlasikRenk.murekkep)
+                        .lineLimit(1)
                     Spacer(minLength: 8)
                     if let date = viewModel.messages.last?.message.createdAt {
                         Text(date, format: Date.FormatStyle(date: .omitted, time: .shortened))
-                            .font(.caption)
-                            .foregroundStyle(Color.ftTextSecondary)
+                            .font(.system(size: 12, weight: okunmamis ? .semibold : .regular))
+                            .foregroundStyle(okunmamis ? Color(hex: "#8E2A22") : KlasikRenk.ikincil)
                     }
                 }
-                HStack {
+                HStack(spacing: 8) {
                     Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.ftTextSecondary)
+                        .font(.system(size: 15))
+                        .italic(viewModel.isPartnerTyping)
+                        .foregroundStyle(viewModel.isPartnerTyping ? KlasikRenk.vurgu
+                                         : (okunmamis ? KlasikRenk.murekkep : KlasikRenk.ikincil))
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    if viewModel.unreadCount > 0 {
-                        Text("\(viewModel.unreadCount)")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Color.ftAccent, in: Capsule())
+                    if okunmamis {
+                        MumMuhur(boy: 24) {
+                            Text("\(viewModel.unreadCount)")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .minimumScaleFactor(0.7)
+                        }
                     }
                 }
             }
@@ -524,7 +608,19 @@ struct ChatRoomRow: View {
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityHint(viewModel.unreadCount > 0 ? "\(viewModel.unreadCount) okunmamış mesaj" : "")
+        .accessibilityHint(okunmamis ? "\(viewModel.unreadCount) okunmamış mesaj" : "")
+    }
+
+    @ViewBuilder
+    private var avatar: some View {
+        if viewModel.kind == .personal {
+            HalkaliAvatar(name: viewModel.partnerName,
+                          photoURL: viewModel.phase == .ready ? viewModel.partnerPhotoURL : nil,
+                          boy: 52, simge: "square.and.pencil")
+        } else {
+            HalkaliAvatar(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL, boy: 52,
+                          cevrimici: viewModel.phase == .ready && viewModel.partnerPresence.isOnline)
+        }
     }
 
     private var title: String {
