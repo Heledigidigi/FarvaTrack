@@ -145,7 +145,7 @@ private struct BugunIcerik: View {
         .scrollIndicators(.hidden)
         .kenarErimesi()
         .sheet(item: $ekleme) { hedef in
-            ExercisePickerView(viewModel: exerciseViewModel, recent: sonYapilanlar, title: hedef.baslik) { secilen in
+            ExercisePickerView(viewModel: exerciseViewModel, recent: sonYapilanlar, suggestions: oneriler, title: hedef.baslik) { secilen in
                 let gecen = ProgramPlanner.lastPerformance(of: secilen.key, in: Array(workouts.prefix(60)))
                 switch hedef {
                 case .ekle:
@@ -192,6 +192,24 @@ private struct BugunIcerik: View {
             if sonuc.count >= 6 { break }
         }
         return Array(sonuc.prefix(6))
+    }
+
+    /// Egzersiz ekle'nin üstündeki öneriler: son yaptıklarından bugüne henüz eklenmemiş olanlar, geçen seferki setleriyle.
+    private var oneriler: [ExerciseSuggestion] {
+        let mevcut = Set(egzersizler.map(\.exercise.exerciseKey))
+        let gecmis = Array(workouts.prefix(60))
+        return sonYapilanlar.filter { !mevcut.contains($0.key) }.prefix(4).map { sablon in
+            ExerciseSuggestion(template: sablon, detay: Self.gecenSefer(ProgramPlanner.lastPerformance(of: sablon.key, in: gecmis)))
+        }
+    }
+
+    /// "geçen sefer 60 kg × 10 · 4 set"; ağırlıksız setlerde yalnız tekrar.
+    static func gecenSefer(_ setler: [WorkoutSet]?) -> String {
+        guard let setler, let enIyi = setler.max(by: { ($0.weightKg, $0.reps) < ($1.weightKg, $1.reps) }) else {
+            return "son yaptıklarından"
+        }
+        let kilo = enIyi.weightKg > 0 ? "\(enIyi.weightKg.formatted(.number.precision(.fractionLength(0...1)))) kg × " : ""
+        return "geçen sefer \(kilo)\(enIyi.reps)\(kilo.isEmpty ? " tekrar" : "") · \(setler.count) set"
     }
 
     // MARK: - Başlık
@@ -341,6 +359,7 @@ private struct EgzersizSatiri: View {
     @Binding var duzenlenen: SetAlani?
     let onAc: () -> Void
     let onDegistir: () -> Void
+    @State private var menuAcik = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -414,14 +433,11 @@ private struct EgzersizSatiri: View {
         }
     }
 
+    /// Egzersiz seçenekleri: sistem menüsü yerine koyu kan kırmızısı, opak açılır pencere (tuval Tur 9).
     private var menu: some View {
-        Menu {
-            Button("Başka egzersizle değiştir", action: onDegistir)
-            Button("Yukarı taşı") { live.moveExercise(id: item.id, by: -1) }
-                .disabled(index == 0)
-            Button("Aşağı taşı") { live.moveExercise(id: item.id, by: 1) }
-                .disabled(index == sayi - 1)
-            Button("Bugünden çıkar", role: .destructive) { live.removeExercise(id: item.id) }
+        Button {
+            Haptics.selection()
+            menuAcik = true
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 18, weight: .bold))
@@ -430,6 +446,60 @@ private struct EgzersizSatiri: View {
         }
         .padding(.trailing, -12)
         .accessibilityLabel("Egzersiz seçenekleri")
+        .popover(isPresented: $menuAcik, arrowEdge: .top) {
+            KanKirmizisiMenu(secenekler: [
+                .init(baslik: "Başka egzersizle değiştir", eylem: onDegistir),
+                .init(baslik: "Yukarı taşı", etkin: index > 0) { live.moveExercise(id: item.id, by: -1) },
+                .init(baslik: "Aşağı taşı", etkin: index < sayi - 1) { live.moveExercise(id: item.id, by: 1) },
+                .init(baslik: "Bugünden çıkar", yikici: true) { live.removeExercise(id: item.id) }
+            ]) { menuAcik = false }
+            .presentationCompactAdaptation(.popover)
+            .presentationBackground(KanKirmizisiMenu.zemin)
+        }
+    }
+}
+
+/// Opak, koyu kan kırmızısı seçenek listesi (sistem menüsünün rengi değiştirilemediği için).
+struct KanKirmizisiMenu: View {
+    struct Secenek: Identifiable {
+        let id = UUID()
+        var baslik: String
+        var etkin = true
+        var yikici = false
+        var eylem: () -> Void
+    }
+
+    static let zemin = Color(hex: "#5A1016")
+    private static let yazi = Color(hex: "#F3E6DC")
+    private static let yikiciYazi = Color(hex: "#F2B2AC")
+
+    let secenekler: [Secenek]
+    let kapat: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(secenekler.enumerated()), id: \.element.id) { index, secenek in
+                if index > 0 {
+                    Rectangle().fill(Self.yazi.opacity(0.16)).frame(height: 1).padding(.horizontal, 14)
+                }
+                Button {
+                    kapat()
+                    secenek.eylem()
+                } label: {
+                    Text(secenek.baslik)
+                        .font(.system(size: 16, weight: secenek.yikici ? .semibold : .regular))
+                        .foregroundStyle(secenek.yikici ? Self.yikiciYazi : Self.yazi)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!secenek.etkin)
+                .opacity(secenek.etkin ? 1 : 0.4)
+            }
+        }
+        .frame(width: 270)
+        .background(Self.zemin)
     }
 }
 

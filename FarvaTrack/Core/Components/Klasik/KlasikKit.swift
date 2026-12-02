@@ -615,6 +615,25 @@ struct KlasikSimgeDugmesi: View {
     }
 }
 
+/// Kalem çemberin içinde sistem simgesi (Egzersiz ekle'de kategori simgesi).
+struct KalemHalkaliSimge: View {
+    let simge: String
+    let renk: Color
+    var boy: CGFloat = 40
+
+    var body: some View {
+        ZStack {
+            Circle().fill(renk.opacity(0.1)).padding(boy * 0.1)
+            KalemCemberSekli().fill(renk.opacity(0.8), style: FillStyle(eoFill: true))
+            Image(systemName: simge)
+                .font(.system(size: boy * 0.36, weight: .regular))
+                .foregroundStyle(renk)
+        }
+        .frame(width: boy, height: boy)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Çember: dış ve biraz kaydırılmış iç daire arasındaki halka (32×32 tasarım ölçüsünden ölçeklenir).
 private struct KalemCemberSekli: Shape {
     func path(in r: CGRect) -> Path {

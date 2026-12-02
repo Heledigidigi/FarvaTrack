@@ -15,8 +15,7 @@ struct ProgramsView: View {
                 ProgressView()
             }
         }
-        .ftScreenBackground()
-        .navigationTitle("Programlar")
+        .klasikEkran("Programlar")
         .alert("Bir sorun oluştu", isPresented: Binding(get: { training.hasError }, set: { training.hasError = $0 })) {
             Button("Tamam", role: .cancel) {}
         } message: {
@@ -58,92 +57,58 @@ private struct ProgramsContent: View {
         Dictionary(templates.map { ($0.id.uuidString, $0.name) }, uniquingKeysWith: { first, _ in first })
     }
 
-    var body: some View {
-        List {
-            Section {
-                if programs.isEmpty {
-                    Text("Henüz programın yok. Aşağıdaki hazır programlardan birini kullanabilir ya da kendi programını oluşturabilirsin.")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.ftTextSecondary)
-                }
-                ForEach(programs) { program in
-                    ProgramRow(program: program, templateNames: templateNames) {
-                        training.setActive(program.isActive ? nil : program)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { programEditor = ProgramEditorTarget(program: program) }
-                    .swipeActions {
-                        Button(role: .destructive) { programToDelete = program } label: { Label("Sil", systemImage: "trash") }
-                    }
-                }
-                Button {
-                    programEditor = ProgramEditorTarget(program: nil)
-                } label: {
-                    Label("Yeni program", systemImage: "plus")
-                }
-                .disabled(templates.isEmpty)
-            } header: {
-                Text("Programlarım")
-            } footer: {
-                Text(templates.isEmpty ? "Program oluşturmak için önce bir şablon ekle." : "Aynı anda bir program aktif olur. Program olmadan da istediğin zaman serbest antrenman ekleyebilirsin.")
-            }
-            .listRowBackground(Color.ftCard)
+    /// Alttaki mürekkep bağlantılarıyla açılan bölüm.
+    private enum Bolum: Hashable { case programlar, sablonlar, hazirlar }
+    @State private var bolum: Bolum?
+    @State private var seciliGun: Int?
 
-            Section {
-                ForEach(templates) { template in
-                    Button {
-                        templateEditor = TemplateEditorTarget(template: template)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(template.name).font(.subheadline.weight(.medium)).foregroundStyle(Color.ftText)
-                            Text(template.summaryText).font(.caption).foregroundStyle(Color.ftTextSecondary)
-                        }
-                    }
-                    .swipeActions {
-                        Button(role: .destructive) { templateToDelete = template } label: { Label("Sil", systemImage: "trash") }
-                    }
-                }
-                Button {
-                    templateEditor = TemplateEditorTarget(template: nil)
-                } label: {
-                    Label("Yeni şablon", systemImage: "plus")
-                }
-            } header: {
-                Text("Şablonlarım")
-            } footer: {
-                Text("Geçmiş bir antrenmanı da detay ekranındaki menüden şablon olarak kaydedebilirsin.")
-            }
-            .listRowBackground(Color.ftCard)
+    private var aktif: TrainingProgram? { programs.first(where: \.isActive) }
 
-            Section("Hazır Programlar") {
-                ForEach(PresetPrograms.all) { preset in
-                    Button {
-                        presetToAdopt = preset
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(preset.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ftText)
-                                Spacer()
-                                Text(preset.level)
-                                    .font(.caption2.weight(.bold))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Color.ftExercise.opacity(0.2), in: Capsule())
-                                    .foregroundStyle(Color.ftExercise)
-                            }
-                            Text(preset.summary).font(.caption).foregroundStyle(Color.ftTextSecondary)
-                            Text(preset.days.map(\.name).joined(separator: " • "))
-                                .font(.caption2)
-                                .foregroundStyle(Color.ftTextSecondary)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-            }
-            .listRowBackground(Color.ftCard)
+    /// Şeritteki günler: haftalıkta Pzt–Paz, dönüşümlüde sıra numarası. `sablon` boşsa dinlenme.
+    private func gunler(_ program: TrainingProgram) -> [(ad: String, uzunAd: String, sablon: String)] {
+        switch program.kind {
+        case .weekly:
+            let hafta = TrainingProgram.normalizedWeek(program.weekdayTemplateIDs)
+            return (0..<7).map { (ProgramPlanner.weekdayShortNames[$0], ProgramPlanner.weekdayNames[$0], hafta[$0]) }
+        case .rotation:
+            return program.rotationTemplateIDs.enumerated().map { ("\($0.offset + 1).", "\($0.offset + 1). gün", $0.element) }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
+    }
+
+    /// Bugünün şeritteki yeri (haftalıkta bugünün günü, dönüşümlüde ilk gün).
+    private func bugunIndex(_ program: TrainingProgram) -> Int {
+        program.kind == .weekly ? (Calendar.current.component(.weekday, from: .now) + 5) % 7 : 0
+    }
+
+    /// Programlar (klasik tasarım, 2026-12-02; tuval Tur 9 · 1c): aktif programın haftası; bir güne dokununca
+    /// o günün egzersizleri altta açılır. Programlar, şablonlar ve hazır programlar alttaki bağlantılarla aynı sayfada açılır.
+    var body: some View {
+        KlasikAyarKaydirma {
+            if let program = aktif {
+                aktifOzet(program)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Aktif program yok")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(Color.ftText)
+                    AyarDipnotu(metin: "Programlardan birini aktif yap ya da hazır bir program ekle. Program olmadan da serbest antrenman ekleyebilirsin.")
+                }
+                .padding(.top, 4)
+            }
+
+            AyarAyiraci(tohum: 51)
+            bolumBaglantilari
+                .padding(.top, 10)
+
+            switch bolum ?? (aktif == nil ? .programlar : nil) {
+            case .programlar: programlarBolumu
+            case .sablonlar: sablonlarBolumu
+            case .hazirlar: hazirlarBolumu
+            case nil: EmptyView()
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: bolum)
+        .animation(.easeInOut(duration: 0.2), value: seciliGun)
         .sheet(item: $templateEditor) { target in
             TemplateEditorView(training: training, exerciseViewModel: exerciseViewModel, template: target.template)
         }
@@ -184,56 +149,222 @@ private struct ProgramsContent: View {
             Text("Bu şablonu kullanan programlardan da çıkarılır. Geçmiş antrenmanların silinmez.")
         }
     }
-}
 
-private struct ProgramRow: View {
-    let program: TrainingProgram
-    let templateNames: [String: String]
-    let onToggleActive: () -> Void
+    // MARK: - Aktif program
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(program.name).font(.subheadline.weight(.semibold))
-                    Text(program.kind.title).font(.caption).foregroundStyle(Color.ftTextSecondary)
-                }
-                Spacer()
-                Button(action: onToggleActive) {
-                    Text(program.isActive ? "Aktif" : "Aktif yap")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(program.isActive ? Color.ftSuccess.opacity(0.2) : Color.ftSubtle(0.08), in: Capsule())
-                        .foregroundStyle(program.isActive ? Color.ftSuccess : Color.ftTextSecondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(program.isActive ? "Aktif program, pasif yapmak için dokun" : "Aktif yap")
+    private func aktifOzet(_ program: TrainingProgram) -> some View {
+        let liste = gunler(program)
+        let bugun = bugunIndex(program)
+        let secili = min(seciliGun ?? bugun, max(liste.count - 1, 0))
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Aktif program")
+                .font(.system(size: 13))
+                .foregroundStyle(KlasikRenk.eksen)
+            HStack(alignment: .firstTextBaseline) {
+                Text(program.name)
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Color.ftText)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                Button("Düzenle") { programEditor = ProgramEditorTarget(program: program) }
+                    .font(.system(size: 15))
+                    .foregroundStyle(KlasikRenk.vurgu)
+                    .frame(minHeight: 44)
             }
+            Text(program.kind.title)
+                .font(.system(size: 13.5))
+                .foregroundStyle(Color.ftTextSecondary)
 
-            switch program.kind {
-            case .weekly:
-                HStack(spacing: 4) {
-                    ForEach(0..<7, id: \.self) { index in
-                        let id = TrainingProgram.normalizedWeek(program.weekdayTemplateIDs)[index]
-                        VStack(spacing: 2) {
-                            Text(ProgramPlanner.weekdayShortNames[index]).font(.caption2.weight(.semibold))
-                            Circle()
-                                .fill(id.isEmpty ? Color.ftSubtle(0.1) : Color.ftExercise)
-                                .frame(width: 8, height: 8)
+            if !liste.isEmpty {
+                HStack(spacing: 0) {
+                    ForEach(Array(liste.enumerated()), id: \.offset) { index, gun in
+                        gunHucresi(gun, bugun: index == bugun && program.kind == .weekly, secili: index == secili) {
+                            Haptics.selection()
+                            seciliGun = index
                         }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(ProgramPlanner.weekdayNames[index]): \(templateNames[id] ?? "dinlenme")")
                     }
                 }
-            case .rotation:
-                Text(program.rotationTemplateIDs.compactMap { templateNames[$0] }.joined(separator: " → "))
-                    .font(.caption)
-                    .foregroundStyle(Color.ftTextSecondary)
+                .padding(.top, 22)
+
+                AyarAyiraci(tohum: 52)
+                gunListesi(liste[secili])
+                    .padding(.top, 12)
             }
         }
-        .padding(.vertical, 4)
+    }
+
+    private func gunHucresi(_ gun: (ad: String, uzunAd: String, sablon: String), bugun: Bool, secili: Bool, eylem: @escaping () -> Void) -> some View {
+        let dinlenme = gun.sablon.isEmpty
+        return Button(action: eylem) {
+            VStack(spacing: 6) {
+                Text(gun.ad)
+                    .font(.system(size: 12.5, weight: bugun || secili ? .bold : .regular))
+                    .foregroundStyle(bugun ? KlasikRenk.vurgu : (secili ? Color.ftText : KlasikRenk.eksen))
+                KalemHalkaliSimge(simge: dinlenme ? "moon" : "dumbbell",
+                                  renk: dinlenme ? KlasikRenk.soluk : KlasikRenk.tik, boy: 34)
+                    .opacity(dinlenme ? 0.7 : 1)
+                Text(dinlenme ? "dinlen" : (templateNames[gun.sablon] ?? "—"))
+                    .font(.system(size: 11))
+                    .italic(dinlenme)
+                    .foregroundStyle(dinlenme ? KlasikRenk.soluk : Color.ftText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                FircaCizgiSekli(kalinlik: 1.2, tohum: 61)
+                    .fill(KlasikRenk.vurgu)
+                    .frame(width: 28, height: 4)
+                    .opacity(secili ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(gun.uzunAd): \(dinlenme ? "dinlenme" : templateNames[gun.sablon] ?? "")")
+        .accessibilityAddTraits(secili ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder
+    private func gunListesi(_ gun: (ad: String, uzunAd: String, sablon: String)) -> some View {
+        let sablon = templates.first { $0.id.uuidString == gun.sablon }
+        Text("\(gun.uzunAd) · \(sablon?.name ?? "dinlenme")".uppercased(with: Locale(identifier: "tr_TR")))
+            .font(.system(size: 12.5, weight: .semibold))
+            .tracking(1.1)
+            .foregroundStyle(KlasikRenk.eksen)
+        if let sablon {
+            ForEach(sablon.exercises) { egzersiz in
+                HStack {
+                    Text(egzersiz.name).foregroundStyle(Color.ftText)
+                    Spacer(minLength: 8)
+                    Text(egzersiz.mode == .duration ? "\(Int(egzersiz.durationMinutes)) dk" : "\(egzersiz.targetSets) × \(egzersiz.targetReps)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.ftTextSecondary)
+                        .monospacedDigit()
+                }
+                .font(.system(size: 16))
+                .frame(minHeight: 36)
+            }
+            if sablon.exercises.isEmpty {
+                AyarDipnotu(metin: "Bu şablonda henüz egzersiz yok.")
+            }
+        } else {
+            AyarDipnotu(metin: "Bugün dinlen; istersen yine de serbest antrenman ekleyebilirsin.")
+        }
+    }
+
+    // MARK: - Alt bağlantılar
+
+    private var bolumBaglantilari: some View {
+        HStack {
+            baglanti(.programlar, "Değiştir", "arrow.left.arrow.right")
+            Spacer()
+            baglanti(.sablonlar, "Şablonlar", "doc.text")
+            Spacer()
+            baglanti(.hazirlar, "Hazırlar", "star")
+        }
+    }
+
+    private func baglanti(_ hedef: Bolum, _ ad: String, _ simge: String) -> some View {
+        let acik = bolum == hedef
+        return Button {
+            Haptics.selection()
+            bolum = acik ? nil : hedef
+        } label: {
+            VStack(spacing: 3) {
+                Label(ad, systemImage: simge)
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: 15, weight: acik ? .semibold : .regular))
+                    .foregroundStyle(KlasikRenk.vurgu)
+                FircaCizgiSekli(kalinlik: 1, tohum: 71)
+                    .fill(KlasikRenk.vurgu)
+                    .frame(width: 40, height: 4)
+                    .opacity(acik ? 1 : 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(acik ? .isSelected : [])
+    }
+
+    // MARK: - Bölümler
+
+    @ViewBuilder
+    private var programlarBolumu: some View {
+        AyarBolumu(metin: "Programlarım")
+        ForEach(programs) { program in
+            HStack(spacing: 12) {
+                Button {
+                    programEditor = ProgramEditorTarget(program: program)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(program.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.ftText)
+                        Text(program.kind.title).font(.system(size: 13)).foregroundStyle(Color.ftTextSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button(program.isActive ? "aktif" : "aktif yap") {
+                    Haptics.selection()
+                    training.setActive(program.isActive ? nil : program)
+                }
+                .font(.system(size: 14, weight: program.isActive ? .semibold : .regular))
+                .foregroundStyle(program.isActive ? KlasikRenk.vurgu : KlasikRenk.eksen)
+                .frame(minHeight: 44)
+                .accessibilityLabel(program.isActive ? "Aktif program, pasif yapmak için dokun" : "\(program.name) programını aktif yap")
+            }
+            .frame(minHeight: 56)
+            .contextMenu {
+                Button(role: .destructive) { programToDelete = program } label: { Label("Sil", systemImage: "trash") }
+            }
+        }
+        AyarEylemSatiri(baslik: "Yeni program") { programEditor = ProgramEditorTarget(program: nil) }
+            .disabled(templates.isEmpty)
+            .opacity(templates.isEmpty ? 0.45 : 1)
+        AyarDipnotu(metin: templates.isEmpty ? "Program oluşturmak için önce bir şablon ekle." : "Aynı anda bir program aktif olur. Silmek için programa basılı tut.")
+    }
+
+    @ViewBuilder
+    private var sablonlarBolumu: some View {
+        AyarBolumu(metin: "Şablonlarım")
+        ForEach(templates) { template in
+            Button {
+                templateEditor = TemplateEditorTarget(template: template)
+            } label: {
+                AyarGecisSatiri(baslik: template.name, deger: template.summaryText)
+            }
+            .buttonStyle(.plain)
+            .contextMenu {
+                Button(role: .destructive) { templateToDelete = template } label: { Label("Sil", systemImage: "trash") }
+            }
+        }
+        AyarEylemSatiri(baslik: "Yeni şablon") { templateEditor = TemplateEditorTarget(template: nil) }
+        AyarDipnotu(metin: "Geçmiş bir antrenmanı da detay ekranındaki menüden şablon olarak kaydedebilirsin. Silmek için şablona basılı tut.")
+    }
+
+    @ViewBuilder
+    private var hazirlarBolumu: some View {
+        AyarBolumu(metin: "Hazır programlar")
+        ForEach(PresetPrograms.all) { preset in
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(preset.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.ftText)
+                        Text(preset.level.lowercased(with: Locale(identifier: "tr_TR")))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(KlasikRenk.tik)
+                    }
+                    Text(preset.summary).font(.system(size: 13)).foregroundStyle(Color.ftTextSecondary)
+                    Text(preset.days.map(\.name).joined(separator: " · "))
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(KlasikRenk.eksen)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                KlasikSimgeDugmesi(simge: .ekle, etiket: "\(preset.name) programını ekle") { presetToAdopt = preset }
+                    .padding(.trailing, -6)
+            }
+            .padding(.vertical, 8)
+        }
     }
 }
 
