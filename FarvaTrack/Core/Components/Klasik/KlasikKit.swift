@@ -577,42 +577,74 @@ private struct AnahtarTopuSekli: Shape {
     }
 }
 
-/// Fırçayla boyanmış dolgulu düğme ("Ekle", "Kabul et").
-struct KlasikDolguDugmeStili: ButtonStyle {
+/// Kalem çemberli simge düğmesi (Arkadaş ekle: ekle / kabul et / reddet). Tuval: "Ekle / Kabul et düğmeleri", 5.
+/// Çember temiz çizilir; kalınlığı kalem baskısı gibi bir yanda biraz artar. Simgeler eşit, yuvarlak uçlu çizgiler.
+struct KlasikSimgeDugmesi: View {
+    enum Simge { case ekle, kabul, reddet }
+
+    let simge: Simge
+    let etiket: String
+    var yukleniyor = false
+    let eylem: () -> Void
     @Environment(\.isEnabled) private var etkin
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color(hex: "#F7EBD3"))
-            .padding(.horizontal, 16)
-            .frame(minWidth: 86, minHeight: 32)
-            .background(FircaDugmeSekli().fill(Color(hex: "#8E2A22").opacity(0.92)))
-            .frame(minHeight: 44)
+    private var renk: Color { simge == .reddet ? KlasikRenk.soluk : KlasikRenk.vurgu }
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            eylem()
+        } label: {
+            ZStack {
+                if yukleniyor {
+                    ProgressView().controlSize(.small)
+                } else {
+                    KalemCemberSekli().fill(renk, style: FillStyle(eoFill: true))
+                    SimgeCizgisi(simge: simge)
+                        .stroke(renk, style: StrokeStyle(lineWidth: simge == .reddet ? 1.6 : 1.7, lineCap: .round, lineJoin: .round))
+                }
+            }
+            .frame(width: 32, height: 32)
+            .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .opacity(etkin ? 1 : 0.5)
+        }
+        .buttonStyle(.plain)
+        .opacity(etkin ? 1 : 0.45)
+        .disabled(yukleniyor)
+        .accessibilityLabel(etiket)
     }
 }
 
-/// Kenarları hafif dalgalı, elle boyanmış dikdörtgen (110×32 tasarım ölçüsünden ölçeklenir).
-private struct FircaDugmeSekli: Shape {
+/// Çember: dış ve biraz kaydırılmış iç daire arasındaki halka (32×32 tasarım ölçüsünden ölçeklenir).
+private struct KalemCemberSekli: Shape {
     func path(in r: CGRect) -> Path {
-        let sx = r.width / 110, sy = r.height / 32
-        func n(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x * sx, y: r.minY + y * sy) }
+        let s = r.width / 32
         var p = Path()
-        p.move(to: n(8, 4.2))
-        p.addCurve(to: n(102, 3.6), control1: n(30, 2.6), control2: n(80, 2.4))
-        p.addCurve(to: n(102.6, 28.2), control1: n(107.6, 6.8), control2: n(108.4, 24))
-        p.addCurve(to: n(8.2, 28.6), control1: n(80.6, 30), control2: n(32.6, 30.2))
-        p.addCurve(to: n(8, 4.2), control1: n(2.6, 24.6), control2: n(2.4, 8.4))
-        p.closeSubpath()
+        p.addEllipse(in: CGRect(x: r.minX + 3 * s, y: r.minY + 3 * s, width: 26 * s, height: 26 * s))
+        p.addEllipse(in: CGRect(x: r.minX + 4.55 * s, y: r.minY + 4.5 * s, width: 23.5 * s, height: 23.5 * s))
         return p
     }
 }
 
-extension ButtonStyle where Self == KlasikDolguDugmeStili {
-    static var klasikDolgu: KlasikDolguDugmeStili { KlasikDolguDugmeStili() }
+private struct SimgeCizgisi: Shape {
+    let simge: KlasikSimgeDugmesi.Simge
+
+    func path(in r: CGRect) -> Path {
+        let s = r.width / 32
+        func n(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x * s, y: r.minY + y * s) }
+        var p = Path()
+        switch simge {
+        case .ekle:
+            p.move(to: n(16, 10.6)); p.addLine(to: n(16, 21.4))
+            p.move(to: n(10.6, 16)); p.addLine(to: n(21.4, 16))
+        case .kabul:
+            p.move(to: n(10.8, 16.4)); p.addLine(to: n(14.5, 20.1)); p.addLine(to: n(21.4, 12.5))
+        case .reddet:
+            p.move(to: n(12.2, 12.2)); p.addLine(to: n(19.8, 19.8))
+            p.move(to: n(19.8, 12.2)); p.addLine(to: n(12.2, 19.8))
+        }
+        return p
+    }
 }
 
 extension ToggleStyle where Self == KlasikAnahtarStili {

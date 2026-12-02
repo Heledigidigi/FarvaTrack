@@ -179,10 +179,10 @@ private struct UsernameSetupView: View {
                 }
 
                 Button(action: save) {
-                    if friends.isSavingUsername { ProgressView().tint(Color(hex: "#F7EBD3")) } else { Text("Kaydet") }
+                    if friends.isSavingUsername { ProgressView() } else { Text("Kaydet").font(.system(size: 17, weight: .semibold)) }
                 }
-                    .buttonStyle(.klasikDolgu)
-                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(KlasikRenk.vurgu)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .disabled(friends.isSavingUsername || !ChatUsername.isValid(normalized))
 
                 if isChange {
@@ -264,33 +264,22 @@ private struct FriendResultRow: View {
             case .me:
                 EmptyView()
             case .friend:
-                Label("Arkadaşsınız", systemImage: "checkmark")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.ftTextSecondary)
+                Text("arkadaşsınız").font(.system(size: 14)).foregroundStyle(KlasikRenk.eksen)
             case .requestSent:
-                Text("İstek gönderildi").font(.subheadline).foregroundStyle(Color.ftTextSecondary)
+                Text("istek gitti").font(.system(size: 14)).foregroundStyle(KlasikRenk.eksen)
             case .requestReceived:
-                actionButton("Kabul et")
+                KlasikSimgeDugmesi(simge: .kabul, etiket: "\(profile.displayName) isteğini kabul et",
+                                   yukleniyor: friends.busy.contains(profile.userID)) {
+                    Task { await friends.add(profile) }
+                }
             case .none:
-                actionButton("Ekle")
+                KlasikSimgeDugmesi(simge: .ekle, etiket: "\(profile.displayName) kişisini arkadaş olarak ekle",
+                                   yukleniyor: friends.busy.contains(profile.userID)) {
+                    Task { await friends.add(profile) }
+                }
             }
         }
         .frame(minHeight: 64)
-    }
-
-    private func actionButton(_ title: String) -> some View {
-        Button {
-            Task { await friends.add(profile) }
-        } label: {
-            if friends.busy.contains(profile.userID) {
-                ProgressView().controlSize(.small)
-            } else {
-                Text(title)
-            }
-        }
-        .buttonStyle(.klasikDolgu)
-        .disabled(friends.busy.contains(profile.userID))
-        .accessibilityLabel("\(profile.displayName) kişisini \(title == "Ekle" ? "arkadaş olarak ekle" : "kabul et")")
     }
 }
 
@@ -302,33 +291,17 @@ struct FriendRequestRow: View {
 
     var body: some View {
         let busy = friends.busy.contains(request.from.userID)
-        HStack(spacing: 10) {
+        HStack(spacing: 4) {
             FriendIdentity(profile: request.from)
             Spacer(minLength: 4)
-            if busy {
-                ProgressView().controlSize(.small)
-            } else {
-                Button {
-                    Task { await friends.remove(request) }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(KlasikRenk.eksen)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+            KlasikSimgeDugmesi(simge: .reddet, etiket: "\(request.from.displayName) isteğini reddet") {
+                Task { await friends.remove(request) }
+            }
+            .disabled(busy)
+            KlasikSimgeDugmesi(simge: .kabul, etiket: "\(request.from.displayName) isteğini kabul et", yukleniyor: busy) {
+                Task {
+                    if await friends.accept(request) { onAccepted() }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(request.from.displayName) isteğini reddet")
-
-                Button {
-                    Task {
-                        if await friends.accept(request) { onAccepted() }
-                    }
-                } label: {
-                    Text("Kabul et")
-                }
-                .buttonStyle(.klasikDolgu)
-                .accessibilityLabel("\(request.from.displayName) isteğini kabul et")
             }
         }
     }

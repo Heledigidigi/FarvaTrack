@@ -459,36 +459,14 @@ struct ChatFriendRequestRow: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
-            if busy {
-                ProgressView().controlSize(.small)
-            } else {
-                Button {
-                    Task { await friends.remove(request) }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(KlasikRenk.ikincil)
-                        .frame(width: 34, height: 34)
-                        .overlay(Circle().strokeBorder(KlasikRenk.ikincil.opacity(0.6), lineWidth: 1.3))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("\(ad) isteğini reddet")
-
-                Button {
-                    Haptics.impact(.light)
-                    Task { _ = await friends.accept(request) }
-                } label: {
-                    MumMuhur(boy: 36) {
-                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold))
-                    }
-                    .frame(width: 44, height: 44, alignment: .trailing)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("\(ad) isteğini kabul et")
+            KlasikSimgeDugmesi(simge: .reddet, etiket: "\(ad) isteğini reddet") {
+                Task { await friends.remove(request) }
             }
+            .disabled(busy)
+            KlasikSimgeDugmesi(simge: .kabul, etiket: "\(ad) isteğini kabul et", yukleniyor: busy) {
+                Task { _ = await friends.accept(request) }
+            }
+            .padding(.trailing, -6)
         }
         .frame(minHeight: 60)
     }
