@@ -183,6 +183,7 @@ private struct KiloIcerigi: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
     }
 
     private var olcuOzeti: String {

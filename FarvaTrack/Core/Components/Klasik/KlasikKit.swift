@@ -41,6 +41,66 @@ extension View {
     }
 }
 
+// MARK: - Kaydırma kenarları
+
+/// Kaydırırken içerik üstte (saat / başlık çubuğu) ve altta (sekme çubuğu) yumuşakça erir; zemin olduğu gibi kalır.
+/// Böylece kaydırılan çizimler çubukların altında başlık ve simgelerle üst üste binmez.
+/// `ust` / `alt`: çubukların kapladığı yükseklik; `ustErime` / `altErime`: erimenin uzunluğu.
+struct KenarErimesiMaskesi: View {
+    let ust: CGFloat
+    let alt: CGFloat
+    var ustErime: CGFloat = 26
+    var altErime: CGFloat = 22
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .clear, location: max(0, (ust - 3) / (ust + ustErime - 3))),
+                    .init(color: .black, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: ust + ustErime - 3)
+            Color.black
+            LinearGradient(
+                stops: [
+                    .init(color: .black, location: 0),
+                    .init(color: .clear, location: altErime / (alt + altErime - 1)),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: alt + altErime - 1)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Dikey kaydırmalı içerik (ScrollView / List) için kenar erimesi. İçerik çubukların altına uzanır,
+/// durağan hâlde ilk ve son öğe erime bölgesinin dışında, tam görünür kalır.
+private struct KenarErimesi: ViewModifier {
+    func body(content: Content) -> some View {
+        GeometryReader { geo in
+            let ust = geo.safeAreaInsets.top
+            let alt = geo.safeAreaInsets.bottom
+            content
+                .contentMargins(.top, ust + 14, for: .scrollContent)
+                .contentMargins(.bottom, alt + 18, for: .scrollContent)
+                .contentMargins(.top, ust, for: .scrollIndicators)
+                .contentMargins(.bottom, alt, for: .scrollIndicators)
+                .mask(KenarErimesiMaskesi(ust: ust, alt: alt, ustErime: 14, altErime: 16))
+                .ignoresSafeArea(.container, edges: .vertical)
+        }
+    }
+}
+
+extension View {
+    /// Kaydırılan ekranlarda üst ve alt kenarda içeriği zemine eriterek gizler (Özet'teki gibi).
+    func kenarErimesi() -> some View { modifier(KenarErimesi()) }
+}
+
 /// Sağ üstteki ayar (sürgü) simgesi.
 struct AyarSimgesi: View {
     var body: some View {

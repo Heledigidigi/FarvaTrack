@@ -143,6 +143,7 @@ private struct BugunIcerik: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
         .sheet(item: $ekleme) { hedef in
             ExercisePickerView(viewModel: exerciseViewModel, recent: sonYapilanlar, title: hedef.baslik) { secilen in
                 let gecen = ProgramPlanner.lastPerformance(of: secilen.key, in: Array(workouts.prefix(60)))

@@ -143,6 +143,7 @@ private struct SuIcerigi: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
         .simultaneousGesture(TapGesture().onEnded { silinecek = nil })
         .overlay {
             if miktarMenusu {

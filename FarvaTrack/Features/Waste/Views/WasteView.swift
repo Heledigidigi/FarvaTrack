@@ -196,6 +196,7 @@ private struct KakaIcerigi: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: viewModel.lastAddedID)
     }
 

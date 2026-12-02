@@ -228,11 +228,13 @@ final class ChatService: ChatSyncing {
         onError: @escaping @MainActor (AppError) -> Void
     ) -> ChatSubscription {
         // Tür istemcide ayrılır (arkadaşlar çoğalabileceği için sınır geniş).
+        // Önbellekten gelen sonuç sunucudakiyle aynıysa Firestore yeniden haber vermez; "sunucudan doğrulandı"
+        // bilgisi yalnızca üst veri değişikliğiyle gelir. Bu olmadan liste hiç "yüklendi" sayılmayabilir.
         guard let query = try? chats().whereField(ChatField.members, arrayContains: userID).limit(to: 200) else {
             Task { @MainActor in onError(.firebaseNotConfigured) }
             return .none
         }
-        let registration = query.addSnapshotListener { snapshot, error in
+        let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
             if let error {
                 Task { @MainActor in onError(AppError.map(error)) }
                 return
@@ -256,7 +258,7 @@ final class ChatService: ChatSyncing {
             Task { @MainActor in onError(.firebaseNotConfigured) }
             return .none
         }
-        let registration = query.addSnapshotListener { snapshot, error in
+        let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
             if let error {
                 Task { @MainActor in onError(AppError.map(error)) }
                 return

@@ -44,6 +44,7 @@ struct StatisticsView: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
         .refreshable {
             if let user = auth.currentUser { await viewModel.load(context: modelContext, user: user) }
         }

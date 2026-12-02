@@ -46,7 +46,7 @@ struct DashboardView: View {
                 }
                 .scrollIndicators(.hidden)
                 .refreshable { await viewModel.load() }
-                .mask(kenarErimesi(ust: geo.safeAreaInsets.top, alt: geo.safeAreaInsets.bottom))
+                .mask(KenarErimesiMaskesi(ust: geo.safeAreaInsets.top, alt: geo.safeAreaInsets.bottom))
                 .ignoresSafeArea(edges: .vertical)
             }
             .ftScreenBackground()
@@ -80,34 +80,6 @@ struct DashboardView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
-    }
-
-    // MARK: - Kaydırma kenarları
-    /// Kaydırırken içerik üstte saat bölgesinde, altta sekme çubuğunun hemen üstünde yumuşakça erir;
-    /// zemin olduğu gibi kalır.
-    private func kenarErimesi(ust: CGFloat, alt: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .clear, location: max(0, (ust - 3) / (ust + 23))),
-                    .init(color: .black, location: 1)
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: ust + 23)
-            Color.black
-            LinearGradient(
-                stops: [
-                    .init(color: .black, location: 0),
-                    .init(color: .clear, location: 22 / (alt + 21)),
-                    .init(color: .clear, location: 1)
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: alt + 21)
-        }
-        .ignoresSafeArea()
     }
 
     // MARK: - Üst bölüm

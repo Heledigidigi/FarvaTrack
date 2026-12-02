@@ -164,6 +164,7 @@ private struct UykuIcerigi: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
     }
 
     private func gunAdi(_ d: Date) -> String {

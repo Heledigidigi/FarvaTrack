@@ -6,6 +6,8 @@ struct AddFriendView: View {
     @Bindable var friends: FriendsViewModel
     /// Bir isteği kabul edince açılan sohbete geçmek için.
     var onOpenRoom: (String) -> Void = { _ in }
+    /// Aramada kendini bulunca "Kendime not" sohbetini açmak için.
+    var onOpenPersonal: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var editingUsername = false
     @FocusState private var searchFocused: Bool
@@ -84,7 +86,7 @@ struct AddFriendView: View {
                             .foregroundStyle(Color.ftTextSecondary)
                     }
                     ForEach(friends.results) { profile in
-                        FriendResultRow(profile: profile, friends: friends)
+                        FriendResultRow(profile: profile, friends: friends, onOpenPersonal: onOpenPersonal)
                     }
                 }
                 .listRowBackground(Color.ftCard)
@@ -219,6 +221,7 @@ struct FriendIdentity: View {
 private struct FriendResultRow: View {
     let profile: FriendProfile
     let friends: FriendsViewModel
+    let onOpenPersonal: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -226,7 +229,16 @@ private struct FriendResultRow: View {
             Spacer()
             switch friends.relation(to: profile.userID) {
             case .me:
-                Text("Sen").font(.subheadline).foregroundStyle(Color.ftTextSecondary)
+                // Kendini bulunca arkadaş eklenmez; kendine not sohbeti açılır.
+                Button {
+                    Haptics.impact(.light)
+                    onOpenPersonal()
+                } label: {
+                    Text("Kendime not").font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.ftAccent)
+                .accessibilityLabel("Kendime not sohbetini aç")
             case .friend:
                 Label("Arkadaşsınız", systemImage: "checkmark")
                     .font(.subheadline)

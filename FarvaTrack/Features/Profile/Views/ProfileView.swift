@@ -65,6 +65,7 @@ struct ProfileView: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
         .klasikEkran("Profil")
         .sheet(isPresented: $showEditor) {
             EditProfileView()

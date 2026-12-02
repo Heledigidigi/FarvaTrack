@@ -64,11 +64,19 @@ struct ChatView: View {
                 BubblePickerView(store: bubbleStore)
             }
             .sheet(isPresented: $showAddFriend) {
-                AddFriendView(friends: hub.friends) { chatID in
-                    // Kabul edilen istekten açılan sohbete geçilir.
-                    showAddFriend = false
-                    path = [.room(chatID)]
-                }
+                AddFriendView(
+                    friends: hub.friends,
+                    onOpenRoom: { chatID in
+                        // Kabul edilen istekten açılan sohbete geçilir.
+                        showAddFriend = false
+                        path = [.room(chatID)]
+                    },
+                    onOpenPersonal: {
+                        // Aramada kendini bulup "Kendime not"a dokununca not sohbeti açılır (yoksa kurulur).
+                        showAddFriend = false
+                        openPersonal()
+                    }
+                )
             }
             .alert("Bir sorun oluştu", isPresented: Binding(get: { hub.errorMessage != nil }, set: { if !$0 { hub.errorMessage = nil } })) {
                 Button("Tamam", role: .cancel) {}
@@ -343,8 +351,8 @@ private struct ThemeOrAppBackground: ViewModifier {
 // MARK: - Sohbet listesi
 
 /// Sohbet listesi (klasik tasarım, 2026-12-02): kart yok, satırlar kâğıt zeminde, aralarında fırça ayırıcı.
-/// Avatarlar fırça halkalı; çevrimiçi yalnız yeşil noktayla gösterilir. "Kendime not" yalnız en az bir
-/// arkadaş varken görünür; hiç arkadaş yokken kara kedili boş ekran gelir.
+/// Avatarlar fırça halkalı; çevrimiçi yalnız yeşil noktayla gösterilir. "Kendime not" arkadaş aramasında
+/// kendini bulup açınca kurulur; kurulduktan sonra listenin en üstünde durur. Hiç arkadaş yokken kara kedili boş ekran gelir.
 struct ChatRoomListView: View {
     @Environment(ChatHub.self) private var hub
     var onOpenPersonal: () -> Void = {}
@@ -354,9 +362,10 @@ struct ChatRoomListView: View {
         let rooms = hub.friendRooms
         let incoming = hub.friends.incoming
         let bos = rooms.isEmpty && hub.hasLoadedRooms
+        let notVar = hub.personal.phase == .ready
 
         Group {
-            if bos && incoming.isEmpty {
+            if bos && incoming.isEmpty && !notVar {
                 // Yalnız boş ekran: listeye gerek yok.
                 VStack(spacing: 0) {
                     Spacer(minLength: 0).frame(maxHeight: 210)
@@ -375,23 +384,22 @@ struct ChatRoomListView: View {
                             .klasikListeSatiri(ust: 4, alt: 8)
                     }
 
+                    if notVar {
+                        Button(action: onOpenPersonal) {
+                            ChatRoomRow(viewModel: hub.personal)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Kendine not sohbetini açar")
+                        .klasikListeSatiri(ayirici: !rooms.isEmpty)
+                    }
+
                     if bos {
                         NoFriendsView(onAdd: onAddFriend)
-                            .padding(.top, 40)
+                            .padding(.top, notVar ? 24 : 40)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     } else if !rooms.isEmpty {
-                        Button(action: onOpenPersonal) {
-                            ChatRoomRow(viewModel: hub.personal)
-                                .overlay(alignment: .trailing) {
-                                    if hub.isCreatingPersonal { ProgressView().controlSize(.small) }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(hub.personal.phase == .ready ? "Kendine not sohbetini açar" : "Kendine not sohbeti oluşturur")
-                        .klasikListeSatiri(ayirici: true)
-
                         ForEach(Array(rooms.enumerated()), id: \.element.pinnedChatID) { index, model in
                             if let chatID = model.pinnedChatID {
                                 NavigationLink(value: ChatDestination.room(chatID)) {
@@ -404,6 +412,7 @@ struct ChatRoomListView: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .kenarErimesi()
             }
         }
         .animation(.easeOut(duration: 0.25), value: rooms.map(\.pinnedChatID))

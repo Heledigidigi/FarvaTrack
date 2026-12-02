@@ -21,6 +21,7 @@ struct StepsView: View {
                 .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .kenarErimesi()
         .klasikEkran("Adımlar") {
             AyarDugmesi(etiket: "Adım ayarları") { ayarAcik = true }
         }
