@@ -3,6 +3,9 @@ import SwiftData
 
 struct ExercisePickerView: View {
     let viewModel: ExerciseViewModel
+    /// Arama boşken en üstte "Son yaptıkların" olarak gösterilir.
+    var recent: [ExerciseTemplate] = []
+    var title = "Egzersiz Seç"
     let onSelect: (ExerciseTemplate) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -21,6 +24,7 @@ struct ExercisePickerView: View {
                         searchText: searchText,
                         category: category,
                         viewModel: viewModel,
+                        recent: recent,
                         onSelect: { template in
                             onSelect(template)
                             dismiss()
@@ -31,7 +35,7 @@ struct ExercisePickerView: View {
                 }
             }
             .ftScreenBackground()
-            .navigationTitle("Egzersiz Seç")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "Egzersiz ara")
             .toolbar {
@@ -49,6 +53,7 @@ private struct PickerList: View {
     let searchText: String
     let category: ExerciseCategory?
     let viewModel: ExerciseViewModel
+    let recent: [ExerciseTemplate]
     let onSelect: (ExerciseTemplate) -> Void
 
     init(
@@ -56,12 +61,14 @@ private struct PickerList: View {
         searchText: String,
         category: ExerciseCategory?,
         viewModel: ExerciseViewModel,
+        recent: [ExerciseTemplate],
         onSelect: @escaping (ExerciseTemplate) -> Void
     ) {
         _custom = Query(filter: #Predicate<Exercise> { $0.ownerID == ownerID }, sort: \.name)
         self.searchText = searchText
         self.category = category
         self.viewModel = viewModel
+        self.recent = recent
         self.onSelect = onSelect
     }
 
@@ -85,6 +92,14 @@ private struct PickerList: View {
                         .foregroundStyle(Color.ftAccentLight)
                 }
                 .listRowBackground(Color.ftCard)
+            }
+
+            if searchText.trimmed.isEmpty, category == nil, !recent.isEmpty {
+                Section("Son yaptıkların") {
+                    ForEach(recent) { template in
+                        row(for: template)
+                    }
+                }
             }
 
             if !mine.isEmpty {

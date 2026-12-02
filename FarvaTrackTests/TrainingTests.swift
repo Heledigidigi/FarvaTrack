@@ -18,11 +18,14 @@ final class MockTrainingSync: TrainingSyncing {
     func fetchPrograms(userID: String) async throws -> [TrainingProgramDTO] { remotePrograms }
 }
 
-final class MockRestScheduler: RestTimerScheduling {
-    private(set) var scheduled: [TimeInterval] = []
-    private(set) var cancelled = 0
-    func scheduleRestEnd(after seconds: TimeInterval, exerciseName: String) async { scheduled.append(seconds) }
-    func cancelRestEnd() async { cancelled += 1 }
+@MainActor
+final class MockAutosaver: WorkoutAutosaving {
+    private(set) var persisted: [LiveSession] = []
+    let id = UUID()
+    func persist(_ session: LiveSession) -> UUID? {
+        persisted.append(session)
+        return session.draft(asPlanned: false).isValid ? id : nil
+    }
 }
 
 final class MemoryLiveStore: LiveSessionStoring {
@@ -285,7 +288,7 @@ final class TrainingViewModelTests: XCTestCase {
 @MainActor
 final class LiveWorkoutTests: XCTestCase {
     private var store: MemoryLiveStore!
-    private var rest: MockRestScheduler!
+    private var saver: MockAutosaver!
     private var clock: Date!
     private var sut: LiveWorkoutViewModel!
     private var container: ModelContainer!
@@ -298,9 +301,10 @@ final class LiveWorkoutTests: XCTestCase {
         container = try ModelContainer(for: WorkoutTemplate.self, Workout.self, WorkoutEntry.self,
                                        configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         store = MemoryLiveStore()
-        rest = MockRestScheduler()
+        saver = MockAutosaver()
         clock = Date(timeIntervalSince1970: 1_795_000_000)
-        sut = LiveWorkoutViewModel(store: store, restScheduler: rest, now: { [unowned self] in self.clock })
+        sut = LiveWorkoutViewModel(store: store, now: { [unowned self] in self.clock })
+        sut.autosaver = saver
         sut.configure(userID: "u1")
     }
 
@@ -345,31 +349,28 @@ final class LiveWorkoutTests: XCTestCase {
         XCTAssertEqual(sut.session?.exercises[0].sets.map(\.weightKg), [50, 50])
     }
 
-    func testToggleSetStartsRestAndLastStepDoesNot() async throws {
+    func testToggleSetSavesImmediatelyAndUntickRemoves() throws {
         sut.start(template: makeTemplate(), programID: nil, workouts: [])
+        XCTAssertTrue(saver.persisted.isEmpty, "başlatmak kayıt açmaz")
         let exercise = try XCTUnwrap(sut.session?.exercises[0])
+
         sut.toggleSet(exerciseID: exercise.id, setID: exercise.sets[0].id)
-        XCTAssertEqual(sut.session?.restEndsAt, clock.addingTimeInterval(90))
-        XCTAssertEqual(sut.restRemaining, 90, accuracy: 0.001)
+        XCTAssertEqual(sut.session?.workoutID, saver.id, "set işaretlenince kayıt açılır")
 
-        sut.adjustRest(by: 15)
-        XCTAssertEqual(sut.session?.restEndsAt, clock.addingTimeInterval(105))
-        sut.adjustRest(by: -200)
-        XCTAssertNil(sut.session?.restEndsAt, "süre sıfırın altına inerse dinlenme biter")
+        sut.toggleSet(exerciseID: exercise.id, setID: exercise.sets[0].id)
+        XCTAssertNil(sut.session?.workoutID, "hiç set kalmayınca kayıt silinir")
 
-        sut.toggleSet(exerciseID: exercise.id, setID: exercise.sets[1].id)
         let plank = try XCTUnwrap(sut.session?.exercises[1])
         sut.toggleDuration(exerciseID: plank.id)
-        XCTAssertEqual(sut.session?.progress.done, 3)
-        await settleTasks()
-        XCTAssertFalse(rest.scheduled.isEmpty)
+        XCTAssertEqual(sut.session?.progress.done, 1)
+        XCTAssertEqual(store.stored["u1"]?.workoutID, saver.id)
     }
 
-    func testFinishDraftOnlyDoneSetsOrAsPlanned() throws {
+    func testDraftOnlyDoneSetsOrAsPlanned() throws {
         sut.start(template: makeTemplate(), programID: "p1", workouts: [])
-        XCTAssertThrowsError(try sut.finishDraft(asPlanned: false), "hiç set işaretlenmedi")
+        XCTAssertFalse(try XCTUnwrap(sut.session).draft(asPlanned: false).isValid, "hiç set işaretlenmedi")
 
-        let planned = try sut.finishDraft(asPlanned: true)
+        let planned = try XCTUnwrap(sut.session).draft(asPlanned: true)
         XCTAssertEqual(planned.entries.count, 2)
         XCTAssertEqual(planned.entries[0].sets.count, 2)
         XCTAssertEqual(planned.programID, "p1")
@@ -378,10 +379,62 @@ final class LiveWorkoutTests: XCTestCase {
         let exercise = try XCTUnwrap(sut.session?.exercises[0])
         sut.updateSet(exerciseID: exercise.id, setID: exercise.sets[0].id, reps: 10, weightKg: 55)
         sut.toggleSet(exerciseID: exercise.id, setID: exercise.sets[0].id)
-        let partial = try sut.finishDraft(asPlanned: false)
+        let partial = try XCTUnwrap(sut.session).draft(asPlanned: false)
         XCTAssertEqual(partial.entries.count, 1, "yapılmayan süre egzersizi kaydedilmez")
         XCTAssertEqual(partial.entries[0].sets.map(\.reps), [10])
         XCTAssertEqual(partial.entries[0].sets.map(\.weightKg), [55])
+    }
+
+    func testAddReplaceMoveRemoveExercises() throws {
+        sut.addExercise(plank, previous: nil)
+        XCTAssertEqual(sut.session?.exercises.map(\.exercise.name), [plank.name], "oturum yoksa boş gün açılır")
+
+        sut.addExercise(bench, previous: [WorkoutSet(reps: 8, weightKg: 70)])
+        XCTAssertEqual(sut.session?.exercises[1].sets.first?.weightKg, 70)
+
+        let benchID = try XCTUnwrap(sut.session?.exercises[1].id)
+        let firstSet = try XCTUnwrap(sut.session?.exercises[1].sets.first?.id)
+        sut.toggleSet(exerciseID: benchID, setID: firstSet)
+        let other = try XCTUnwrap(ExerciseLibrary.presets.first { $0.mode == .sets && $0.key != bench.key })
+        sut.replaceExercise(id: benchID, with: other, previous: nil)
+        XCTAssertEqual(sut.session?.exercises[1].exercise.name, other.name)
+        XCTAssertEqual(sut.session?.exercises[1].sets.first?.isDone, true, "işaretler korunur")
+        XCTAssertEqual(sut.session?.exercises[1].id, benchID)
+
+        sut.moveExercise(id: benchID, by: -1)
+        XCTAssertEqual(sut.session?.exercises.first?.id, benchID)
+        sut.moveExercise(id: benchID, by: -1)
+        XCTAssertEqual(sut.session?.exercises.first?.id, benchID, "sınır dışına taşınmaz")
+
+        sut.removeExercise(id: benchID)
+        XCTAssertEqual(sut.session?.exercises.count, 1)
+        XCTAssertNil(sut.session?.workoutID, "kalan egzersizde işaretli set yok")
+    }
+
+    func testResumeFromTodaysWorkoutMarksSetsDone() throws {
+        let workout = previousWorkout()
+        sut.resume(from: workout)
+        let session = try XCTUnwrap(sut.session)
+        XCTAssertEqual(session.workoutID, workout.id)
+        XCTAssertEqual(session.exercises[0].sets.map(\.isDone), [true, true])
+        XCTAssertEqual(session.exercises[0].sets.map(\.weightKg), [60, 62.5])
+    }
+
+    func testStaleSessionIsSavedAndClosedNextDay() throws {
+        sut.autosaver = nil
+        sut.start(template: makeTemplate(), programID: nil, workouts: [])
+        let exercise = try XCTUnwrap(sut.session?.exercises[0])
+        sut.toggleSet(exerciseID: exercise.id, setID: exercise.sets[0].id)
+        XCTAssertNil(sut.session?.workoutID, "eski sürüm gibi: hiç yazılmamış oturum")
+
+        sut.autosaver = saver
+        sut.closeIfStale()
+        XCTAssertNotNil(sut.session, "aynı gün kapanmaz")
+
+        clock = clock.addingTimeInterval(86_400)
+        sut.closeIfStale()
+        XCTAssertNil(sut.session)
+        XCTAssertEqual(saver.persisted.count, 1, "kapatmadan önce işaretli setler kaydedilir")
     }
 
     func testAddRemoveSetsAndLimits() throws {
@@ -395,7 +448,7 @@ final class LiveWorkoutTests: XCTestCase {
 
     func testSessionSurvivesRestartAndEndClears() throws {
         sut.start(template: makeTemplate(), programID: nil, workouts: [])
-        let restored = LiveWorkoutViewModel(store: store, restScheduler: rest, now: { [unowned self] in self.clock })
+        let restored = LiveWorkoutViewModel(store: store, now: { [unowned self] in self.clock })
         restored.configure(userID: "u1")
         XCTAssertEqual(restored.session?.title, "İtiş")
 

@@ -14,6 +14,9 @@ enum KlasikRenk {
     static let hedefCizgisi = Color(hex: "#B49870")
     static let bosNokta = Color(hex: "#C9AE80")
     static let yesil = Color(hex: "#4E6A4A")
+    /// Fırça tik dolgusu ve tik çizgisi (Egzersiz).
+    static let tik = Color(hex: "#A8584C")
+    static let tikKoyu = Color(hex: "#8A3E34")
 }
 
 // MARK: - Ekran iskeleti

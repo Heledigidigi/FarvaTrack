@@ -53,7 +53,7 @@ struct MainTabView: View {
                 .tabItem { Label(AppTab.dashboard.title, systemImage: AppTab.dashboard.systemImage) }
                 .tag(AppTab.dashboard)
 
-            ExerciseListView()
+            EgzersizBugunView()
                 .tabItem { Label(AppTab.exercise.title, systemImage: AppTab.exercise.systemImage) }
                 .tag(AppTab.exercise)
 

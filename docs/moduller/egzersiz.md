@@ -17,4 +17,4 @@ Tuval: https://claude.ai/artifact/8Jf8pMMTcfErwDNmEMzkYz ("Bugün" panosu + turu
 - Egzersiz ⋯: başka egzersizle değiştir, yukarı/aşağı taşı, bugünden çıkar. Altta "Set ekle", listenin sonunda "Egzersiz ekle".
 - Dinlenme sayacı yok (2026-12-02: set sırasında bakılmıyor); `restEndsAt`, ±15, dinlenme bildirimi kaldırılacak.
 - Setler anında kaydedilir; "Antrenmanı bitir" yok. Başlıkta gün türü, "Geçen sefer", süre ve "3/5 set" özetleri yok.
-- Açık: egzersiz ekleme akışı (tuvalde A/B/C).
+- Egzersiz ekle: alttan açılan kâğıt (arama, son yaptıkların, bölge çipleri); dokununca bugünün sonuna eklenir.

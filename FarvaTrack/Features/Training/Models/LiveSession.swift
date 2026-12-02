@@ -22,6 +22,21 @@ struct LiveExercise: Codable, Hashable, Identifiable {
         exercise.mode == .duration ? isDurationDone : (!sets.isEmpty && sets.allSatisfy(\.isDone))
     }
 
+    /// Hedef setlerle egzersiz kurar; ağırlıklar geçen seferden, yoksa hedeften.
+    static func make(_ item: TemplateExercise, previous last: [WorkoutSet]?) -> LiveExercise {
+        let sets: [LiveSet]
+        if item.mode == .sets {
+            sets = (0..<max(item.targetSets, 1)).map { index in
+                let fromLast = last.flatMap { index < $0.count ? $0[index] : $0.last }
+                let weight = fromLast?.weightKg ?? item.targetWeightKg ?? 0
+                return LiveSet(reps: item.targetReps, weightKg: weight)
+            }
+        } else {
+            sets = []
+        }
+        return LiveExercise(exercise: item, sets: sets, durationMinutes: item.durationMinutes, previous: last)
+    }
+
     func previousText(at index: Int) -> String? {
         guard let previous, index < previous.count else { return nil }
         let set = previous[index]
@@ -37,9 +52,8 @@ struct LiveSession: Codable, Equatable, Identifiable {
     var programID: String?
     var startedAt: Date
     var exercises: [LiveExercise]
-    /// Dinlenme sayacının bittiği an; `nil` ise sayaç yok.
-    var restEndsAt: Date?
-    var restTotalSeconds: Int = 0
+    /// Setler işaretlendikçe yazılan antrenman kaydı; hiç set işaretli değilse `nil`.
+    var workoutID: UUID?
 
     /// Tamamlanan / toplam adım (set modunda her set, süre modunda egzersizin kendisi).
     var progress: (done: Int, total: Int) {
@@ -51,6 +65,38 @@ struct LiveSession: Codable, Equatable, Identifiable {
         }
     }
 
+    /// Boş gün oturumu ("Yine de antrenman ekle").
+    static func empty(title: String = "Antrenman", now: Date = .now) -> LiveSession {
+        LiveSession(title: title, startedAt: now, exercises: [])
+    }
+
+    /// Bugün kaydedilmiş antrenmandan oturum kurar; kayıttaki setler yapılmış sayılır.
+    static func make(from workout: Workout) -> LiveSession {
+        let exercises = workout.sortedEntries.map { entry -> LiveExercise in
+            let item = TemplateExercise(
+                template: ExerciseTemplate(key: entry.exerciseKey, name: entry.name, category: entry.category, mode: entry.mode, met: entry.met),
+                sets: max(entry.sets.count, 1),
+                reps: entry.sets.first?.reps ?? 10,
+                weightKg: entry.sets.first?.weightKg,
+                durationMinutes: entry.durationMinutes
+            )
+            return LiveExercise(
+                exercise: item,
+                sets: entry.sets.map { LiveSet(reps: $0.reps, weightKg: $0.weightKg, isDone: true) },
+                durationMinutes: entry.durationMinutes,
+                isDurationDone: entry.mode == .duration
+            )
+        }
+        return LiveSession(
+            title: workout.title,
+            templateID: workout.templateID,
+            programID: workout.programID,
+            startedAt: workout.date,
+            exercises: exercises,
+            workoutID: workout.id
+        )
+    }
+
     /// Şablondan oturum kurar. Ağırlıklar geçen seferden, yoksa şablon hedefinden doldurulur.
     static func make(
         from template: WorkoutTemplate,
@@ -58,19 +104,8 @@ struct LiveSession: Codable, Equatable, Identifiable {
         previous: (String) -> [WorkoutSet]?,
         now: Date = .now
     ) -> LiveSession {
-        let exercises = template.exercises.map { item -> LiveExercise in
-            let last = previous(item.exerciseKey)
-            let sets: [LiveSet]
-            if item.mode == .sets {
-                sets = (0..<max(item.targetSets, 1)).map { index in
-                    let fromLast = last.flatMap { index < $0.count ? $0[index] : $0.last }
-                    let weight = fromLast?.weightKg ?? item.targetWeightKg ?? 0
-                    return LiveSet(reps: item.targetReps, weightKg: weight)
-                }
-            } else {
-                sets = []
-            }
-            return LiveExercise(exercise: item, sets: sets, durationMinutes: item.durationMinutes, previous: last)
+        let exercises = template.exercises.map { item in
+            LiveExercise.make(item, previous: previous(item.exerciseKey))
         }
         return LiveSession(
             title: template.name,

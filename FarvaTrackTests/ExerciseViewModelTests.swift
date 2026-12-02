@@ -120,6 +120,27 @@ final class ExerciseViewModelTests: XCTestCase {
         XCTAssertTrue(PendingDeletionStore(userID: "uid-1").ids.isEmpty)
     }
 
+    func testPersistWritesDoneSetsAndDeletesWhenEmpty() throws {
+        var session = LiveSession.empty()
+        session.exercises = [LiveExercise.make(TemplateExercise(template: benchPress, sets: 2, reps: 8, weightKg: 50), previous: nil)]
+        XCTAssertNil(sut.persist(session), "işaretli set yokken kayıt açılmaz")
+        XCTAssertEqual(try workoutCount(), 0)
+
+        session.exercises[0].sets[0].isDone = true
+        session.workoutID = sut.persist(session)
+        XCTAssertNotNil(session.workoutID)
+        session.exercises[0].sets[1].isDone = true
+        XCTAssertEqual(sut.persist(session), session.workoutID, "aynı kayıt güncellenir")
+        let saved = try XCTUnwrap(context.fetch(FetchDescriptor<Workout>()).first)
+        XCTAssertEqual(saved.entries.first?.sets.count, 2)
+        XCTAssertEqual(try workoutCount(), 1)
+
+        session.exercises[0].sets[0].isDone = false
+        session.exercises[0].sets[1].isDone = false
+        XCTAssertNil(sut.persist(session))
+        XCTAssertEqual(try workoutCount(), 0, "hiç set kalmayınca kayıt silinir")
+    }
+
     func testDuplicateCreatesSecondWorkout() throws {
         let workout = try sut.save(draft(with: [benchEntry()]))
         sut.duplicate(workout)

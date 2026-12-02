@@ -86,7 +86,7 @@ struct WorkoutDraft: Equatable {
 // MARK: - ViewModel
 @MainActor
 @Observable
-final class ExerciseViewModel {
+final class ExerciseViewModel: WorkoutAutosaving {
     var errorMessage: String?
     private(set) var weightKg = Constants.Training.fallbackWeightKg
     private(set) var isSyncing = false
@@ -119,7 +119,7 @@ final class ExerciseViewModel {
     // MARK: - Antrenman CRUD
     /// Yeni antrenman oluşturur veya `existing` verilmişse günceller.
     @discardableResult
-    func save(_ draft: WorkoutDraft, editing existing: Workout? = nil) throws -> Workout {
+    func save(_ draft: WorkoutDraft, editing existing: Workout? = nil, haptic: Bool = true) throws -> Workout {
         guard let context, let userID else { throw AppError.notAuthenticated }
         guard draft.isValid else {
             throw AppError.invalidInput("En az bir egzersiz ekle ve set/süre değerlerini kontrol et.")
@@ -162,12 +162,12 @@ final class ExerciseViewModel {
             throw AppError.unknown(error.localizedDescription)
         }
 
-        Haptics.success()
+        if haptic { Haptics.success() }
         scheduleUpload(workout)
         return workout
     }
 
-    func delete(_ workout: Workout) {
+    func delete(_ workout: Workout, haptic: Bool = true) {
         guard let context, let userID else { return }
         let id = workout.id.uuidString
 
@@ -179,9 +179,28 @@ final class ExerciseViewModel {
             return
         }
 
-        Haptics.impact(.medium)
+        if haptic { Haptics.impact(.medium) }
         deletions?.add(id)
         scheduleDelete(id: id, userID: userID)
+    }
+
+    /// "Bugün" ekranının anlık kaydı: işaretli setler antrenman kaydına yazılır, hiçbiri yoksa kayıt silinir.
+    func persist(_ session: LiveSession) -> UUID? {
+        guard let context else { return session.workoutID }
+        let existing = session.workoutID.flatMap { id in
+            try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.id == id })).first
+        }
+        let draft = session.draft(asPlanned: false)
+        guard draft.isValid else {
+            if let existing { delete(existing, haptic: false) }
+            return nil
+        }
+        do {
+            return try save(draft, editing: existing, haptic: false).id
+        } catch {
+            present(error)
+            return session.workoutID
+        }
     }
 
     func duplicate(_ workout: Workout) {
