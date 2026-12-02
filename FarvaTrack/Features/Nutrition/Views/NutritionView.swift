@@ -15,8 +15,6 @@ struct NutritionView: View {
     @State private var viewModel = NutritionViewModel()
     @State private var addTarget: AddMealTarget?
     @State private var editingEntry: MealEntry?
-    @State private var showNewProgram = false
-    @State private var showPrograms = false
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { viewModel.hasError }, set: { viewModel.hasError = $0 })
@@ -28,32 +26,12 @@ struct NutritionView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let program = dietStore.activeProgram() {
-                    // Aşama 9: takip edilen program varsa beslenme programa göre şekillenir; serbest kayıt "Ekstra" olur.
-                    DietHomeView(program: program, nutrition: viewModel,
-                                 onAddExtra: { addTarget = AddMealTarget(mealType: .suggested()) })
-                } else {
-                    freeLogging
-                }
-            }
+            // Diyet programı (Aşama 9) 2026-12-02'de kullanımdan kaldırıldı: girişleri gizli, kodu ve kayıtlı veriler duruyor.
+            // Geri açmak için: aktif programda `DietHomeView`, sol üstte diyet menüsü ve "Diyet programın var mı?" kartı.
+            freeLogging
             .ftScreenBackground()
             .navigationTitle("Beslenme")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Button { showPrograms = true } label: { Label("Diyet programlarım", systemImage: "list.bullet.rectangle") }
-                        Button { showNewProgram = true } label: { Label("Yeni program / Excel'den aktar", systemImage: "plus.rectangle.on.rectangle") }
-                        NavigationLink {
-                            DietReviewListView()
-                        } label: {
-                            Label("Takip ettiklerim", systemImage: "eye")
-                        }
-                    } label: {
-                        Image(systemName: "list.clipboard")
-                    }
-                    .accessibilityLabel("Diyet programı menüsü")
-                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         Haptics.impact(.light)
@@ -61,7 +39,7 @@ struct NutritionView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel(dietStore.activeProgram() == nil ? "Yiyecek ekle" : "Program dışı yiyecek ekle")
+                    .accessibilityLabel("Yiyecek ekle")
                 }
             }
             .sheet(item: $addTarget) { target in
@@ -69,12 +47,6 @@ struct NutritionView: View {
             }
             .sheet(item: $editingEntry) { entry in
                 EditMealSheet(entry: entry, viewModel: viewModel)
-            }
-            .sheet(isPresented: $showNewProgram) {
-                DietNewProgramView { _ in }
-            }
-            .sheet(isPresented: $showPrograms) {
-                DietProgramListView()
             }
             .alert("Bir sorun oluştu", isPresented: errorBinding) {
                 Button("Tamam", role: .cancel) {}
@@ -118,23 +90,6 @@ struct NutritionView: View {
                 canGoForward: viewModel.canGoForward,
                 onShift: { viewModel.shiftDay(by: $0) }
             )
-
-            Button { showNewProgram = true } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "list.clipboard.fill").font(.title2).foregroundStyle(Color.ftAccentLight)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Diyet programın var mı?").font(.subheadline.bold()).foregroundStyle(Color.ftText)
-                        Text("Excel'den aktar ya da elle oluştur; öğünlerini programa göre takip et.")
-                            .font(.caption).foregroundStyle(Color.ftTextSecondary).multilineTextAlignment(.leading)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(Color.ftTextSecondary)
-                }
-                .cardStyle(padding: 12)
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 4)
 
             if let user = auth.currentUser {
                 NutritionDayContent(

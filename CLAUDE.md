@@ -28,7 +28,7 @@ iOS 17+ fitness ve sağlık takip uygulaması. Swift 5 dil modu, SwiftUI, MVVM, 
 
 Bitmiş modüllerin ayrıntıları ayrı dosyalarda; **yalnız o modülde çalışırken oku**:
 - `docs/moduller/sohbet.md`: sohbet (8A–8H, temalar, medya saklama, arama, push)
-- `docs/moduller/diyet.md`: diyet programı
+- `docs/moduller/diyet.md`: diyet programı (**2026-12-02'de kullanımdan kaldırıldı**: Beslenme'deki girişleri gizli; kod, Firestore/SwiftData kayıtları ve sohbetteki eski diyet kartları duruyor)
 - `docs/moduller/klasik.md`: klasik tema, Özet ve Özet'ten açılan ekranlar
 - `docs/moduller/egzersiz.md`: egzersiz / antrenman, "Bugün" ekranı
 
