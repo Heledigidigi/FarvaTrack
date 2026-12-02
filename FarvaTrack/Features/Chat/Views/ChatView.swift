@@ -366,10 +366,20 @@ struct ChatRoomListView: View {
         let notVar = hub.personal.phase == .ready
 
         Group {
-            if bos && incoming.isEmpty && !notVar {
-                // Yalnız boş ekran: listeye gerek yok.
+            if bos && incoming.isEmpty {
+                // Arkadaş yok: liste yerine düz yerleşim (List satırının içinde kedi ve düğme bozuluyordu).
+                // Kendinle sohbet varsa en üstte durur, kedi altında.
                 VStack(spacing: 0) {
-                    Spacer(minLength: 0).frame(maxHeight: 210)
+                    if notVar {
+                        Button(action: onOpenPersonal) {
+                            ChatRoomRow(viewModel: hub.personal)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Kendinle sohbeti açar")
+                        .padding(.horizontal, Constants.Layout.screenPadding)
+                        .padding(.top, 8)
+                    }
+                    Spacer(minLength: 0).frame(maxHeight: notVar ? 140 : 210)
                     NoFriendsView(onAdd: onAddFriend)
                     Spacer(minLength: 0)
                 }
@@ -495,6 +505,7 @@ struct NoFriendsView: View {
                     onAdd()
                 } label: {
                     Label("Arkadaş ekle", systemImage: "person.badge.plus")
+                        .labelStyle(.titleAndIcon)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(hex: "#8E2A22"))
                         .padding(.horizontal, 14)
