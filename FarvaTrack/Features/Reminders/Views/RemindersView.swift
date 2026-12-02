@@ -19,34 +19,30 @@ struct RemindersView: View {
         ("Cuma", 6), ("Cumartesi", 7), ("Pazar", 1)
     ]
 
+    /// Hatırlatıcılar (klasik tasarım, 2026-12-02): kartsız, bölümler fırça ayırıcıyla; başlıkta modül renginde nokta.
     var body: some View {
-        List {
+        KlasikAyarKaydirma {
             if status == .denied {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Bildirim izni kapalı", systemImage: "bell.slash.fill")
-                            .font(.headline)
-                            .foregroundStyle(Color.ftWarning)
-                        Text("Hatırlatıcıların çalışması için iPhone ayarlarından FarvaTrack bildirimlerini açman gerekiyor.")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.ftTextSecondary)
-                        Button("Ayarları Aç") { openSettings() }
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.vertical, 4)
-                    .listRowBackground(Color.ftCard)
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Bildirim izni kapalı", systemImage: "bell.slash")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(KlasikRenk.vurgu)
+                    AyarDipnotu(metin: "Hatırlatıcıların çalışması için iPhone ayarlarından FarvaTrack bildirimlerini açman gerekiyor.")
+                    AyarEylemSatiri(baslik: "Ayarları Aç") { openSettings() }
                 }
+                .padding(.bottom, 4)
             }
 
             workoutSection
+            AyarAyiraci(tohum: 11)
             waterSection
+            AyarAyiraci(tohum: 12)
             sleepSection
+            AyarAyiraci(tohum: 13)
             weighInSection
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .ftScreenBackground()
-        .navigationTitle("Hatırlatıcılar")
+        .toggleStyle(.klasik)
+        .klasikEkran("Hatırlatıcılar")
         .alert("Bildirim izni gerekli", isPresented: $showDenied) {
             Button("Ayarları Aç") { openSettings() }
             Button("Vazgeç", role: .cancel) {}
@@ -68,164 +64,145 @@ struct RemindersView: View {
     }
 
     // MARK: - Antrenman
+    @ViewBuilder
     private var workoutSection: some View {
         let program = training.activeProgram()
         let slots = training.reminderSlots()
-        return Section {
-            Toggle(isOn: Binding(
-                get: { training.reminderSettings.isEnabled },
-                set: { enabled in update(workout: { $0.isEnabled = enabled }) }
-            )) {
-                Label("Antrenman hatırlatıcısı", systemImage: "dumbbell.fill").foregroundStyle(Color.ftExercise)
-            }
-            .disabled(program == nil && !training.reminderSettings.isEnabled)
+        HatirlaticiBasligi(metin: "Antrenman", renk: KlasikRenk.tik)
+        Toggle("Antrenman hatırlatıcısı", isOn: Binding(
+            get: { training.reminderSettings.isEnabled },
+            set: { enabled in update(workout: { $0.isEnabled = enabled }) }
+        ))
+        .disabled(program == nil && !training.reminderSettings.isEnabled)
 
-            if training.reminderSettings.isEnabled {
-                DatePicker("Saat", selection: Binding(
-                    get: {
-                        Calendar.current.date(bySettingHour: training.reminderSettings.hour,
-                                              minute: training.reminderSettings.minute, second: 0, of: .now) ?? .now
-                    },
-                    set: { date in
-                        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-                        update(workout: {
-                            $0.hour = parts.hour ?? 18
-                            $0.minute = parts.minute ?? 0
-                        })
-                    }
-                ), displayedComponents: .hourAndMinute)
-            }
-        } header: {
-            Text("Antrenman")
-        } footer: {
-            if let program {
-                let days = slots.map { ProgramPlanner.weekdayShortNames[($0.weekday + 5) % 7] }.joined(separator: ", ")
-                Text("\(program.name): \(days.isEmpty ? "planlı gün yok" : days). Günleri programdan değiştirebilirsin.")
-            } else {
-                Text("Önce Egzersiz → Programlar'dan bir programı aktif yap.")
-            }
+        if training.reminderSettings.isEnabled {
+            saatSatiri(Binding(
+                get: {
+                    Calendar.current.date(bySettingHour: training.reminderSettings.hour,
+                                          minute: training.reminderSettings.minute, second: 0, of: .now) ?? .now
+                },
+                set: { date in
+                    let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                    update(workout: {
+                        $0.hour = parts.hour ?? 18
+                        $0.minute = parts.minute ?? 0
+                    })
+                }
+            ))
         }
-        .listRowBackground(Color.ftCard)
+        if let program {
+            let days = slots.map { ProgramPlanner.weekdayShortNames[($0.weekday + 5) % 7] }.joined(separator: ", ")
+            AyarDipnotu(metin: "\(program.name): \(days.isEmpty ? "planlı gün yok" : days). Günleri programdan değiştirebilirsin.")
+        } else {
+            AyarDipnotu(metin: "Önce Egzersiz → Programlar'dan bir programı aktif yap.")
+        }
     }
 
     // MARK: - Su
+    @ViewBuilder
     private var waterSection: some View {
-        Section {
-            Toggle(isOn: Binding(
-                get: { water.reminderSettings.isEnabled },
-                set: { enabled in update(water: { $0.isEnabled = enabled }) }
-            )) {
-                Label("Su hatırlatıcısı", systemImage: "drop.fill").foregroundStyle(Color.ftWater)
-            }
+        let ayar = water.reminderSettings
+        HatirlaticiBasligi(metin: "Su", renk: Color(hex: "#5F8796"))
+        Toggle("Su hatırlatıcısı", isOn: Binding(
+            get: { ayar.isEnabled },
+            set: { enabled in update(water: { $0.isEnabled = enabled }) }
+        ))
 
-            if water.reminderSettings.isEnabled {
-                Picker("Sıklık", selection: Binding(
-                    get: { water.reminderSettings.intervalMinutes },
+        if ayar.isEnabled {
+            AyarSecimSatiri(
+                baslik: "Sıklık",
+                secenekler: [(60, "Saatte bir"), (90, "1,5 saatte bir"), (120, "2 saatte bir"), (180, "3 saatte bir")],
+                secili: Binding(
+                    get: { ayar.intervalMinutes },
                     set: { value in update(water: { $0.intervalMinutes = value }) }
-                )) {
-                    Text("Saatte bir").tag(60)
-                    Text("1,5 saatte bir").tag(90)
-                    Text("2 saatte bir").tag(120)
-                    Text("3 saatte bir").tag(180)
-                }
-                Stepper(value: Binding(
-                    get: { water.reminderSettings.startHour },
-                    set: { value in update(water: { $0.startHour = min(value, $0.endHour - 1) }) }
-                ), in: 5...20) {
-                    row("Başlangıç", String(format: "%02d:00", water.reminderSettings.startHour))
-                }
-                Stepper(value: Binding(
-                    get: { water.reminderSettings.endHour },
-                    set: { value in update(water: { $0.endHour = max(value, $0.startHour + 1) }) }
-                ), in: 9...23) {
-                    row("Bitiş", String(format: "%02d:00", water.reminderSettings.endHour))
-                }
-            }
-        } header: {
-            Text("Su")
+                )
+            )
+            HedefSatiri(
+                baslik: "Başlangıç",
+                deger: String(format: "%02d:00", ayar.startHour),
+                birim: "",
+                azalt: { update(water: { $0.startHour = max(5, $0.startHour - 1) }) },
+                artir: { update(water: { $0.startHour = min(20, $0.startHour + 1, $0.endHour - 1) }) }
+            )
+            HedefSatiri(
+                baslik: "Bitiş",
+                deger: String(format: "%02d:00", ayar.endHour),
+                birim: "",
+                azalt: { update(water: { $0.endHour = max(9, $0.endHour - 1, $0.startHour + 1) }) },
+                artir: { update(water: { $0.endHour = min(23, $0.endHour + 1) }) }
+            )
         }
-        .listRowBackground(Color.ftCard)
     }
 
     // MARK: - Uyku
+    @ViewBuilder
     private var sleepSection: some View {
-        Section {
-            Toggle(isOn: Binding(
-                get: { sleep.settings.reminderEnabled },
-                set: { enabled in update(sleep: { $0.reminderEnabled = enabled }) }
-            )) {
-                Label("Yatma hatırlatıcısı", systemImage: "moon.stars.fill").foregroundStyle(Color.ftSleep)
-            }
+        HatirlaticiBasligi(metin: "Uyku", renk: Color(hex: "#7D6A93"))
+        Toggle("Yatma hatırlatıcısı", isOn: Binding(
+            get: { sleep.settings.reminderEnabled },
+            set: { enabled in update(sleep: { $0.reminderEnabled = enabled }) }
+        ))
 
-            if sleep.settings.reminderEnabled {
-                Picker("Ne kadar önce", selection: Binding(
+        if sleep.settings.reminderEnabled {
+            AyarSecimSatiri(
+                baslik: "Ne kadar önce",
+                secenekler: [(0, "Tam saatinde"), (15, "15 dk önce"), (30, "30 dk önce"), (60, "1 saat önce")],
+                secili: Binding(
                     get: { sleep.settings.reminderLeadMinutes },
                     set: { value in update(sleep: { $0.reminderLeadMinutes = value }) }
-                )) {
-                    Text("Tam saatinde").tag(0)
-                    Text("15 dk önce").tag(15)
-                    Text("30 dk önce").tag(30)
-                    Text("1 saat önce").tag(60)
-                }
-            }
-            NavigationLink {
-                SleepView()
-            } label: {
-                row("Önerilen yatış", SleepAnalyzer.timeText(minutes: sleep.recommendedBedtimeMinutes))
-            }
-        } header: {
-            Text("Uyku")
-        } footer: {
-            Text("Uyanış saatini ve uyku hedefini Uyku ekranındaki ayarlardan değiştirebilirsin.")
+                )
+            )
         }
-        .listRowBackground(Color.ftCard)
+        NavigationLink {
+            SleepView()
+        } label: {
+            AyarGecisSatiri(baslik: "Önerilen yatış", deger: SleepAnalyzer.timeText(minutes: sleep.recommendedBedtimeMinutes))
+        }
+        .buttonStyle(.plain)
+        AyarDipnotu(metin: "Uyanış saatini ve uyku hedefini Uyku ekranındaki ayarlardan değiştirebilirsin.")
     }
 
     // MARK: - Tartı
+    @ViewBuilder
     private var weighInSection: some View {
-        Section {
-            Toggle(isOn: Binding(
-                get: { metrics.reminderSettings.isEnabled },
-                set: { enabled in update(weighIn: { $0.isEnabled = enabled }) }
-            )) {
-                Label("Haftalık tartı", systemImage: "scalemass.fill").foregroundStyle(Color.ftWeight)
-            }
+        HatirlaticiBasligi(metin: "Kilo", renk: Color(hex: "#6E8A6A"))
+        Toggle("Haftalık tartı", isOn: Binding(
+            get: { metrics.reminderSettings.isEnabled },
+            set: { enabled in update(weighIn: { $0.isEnabled = enabled }) }
+        ))
 
-            if metrics.reminderSettings.isEnabled {
-                Picker("Gün", selection: Binding(
+        if metrics.reminderSettings.isEnabled {
+            AyarSecimSatiri(
+                baslik: "Gün",
+                secenekler: Self.weekdays.map { ($0.value, $0.name) },
+                secili: Binding(
                     get: { metrics.reminderSettings.weekday },
                     set: { value in update(weighIn: { $0.weekday = value }) }
-                )) {
-                    ForEach(Self.weekdays, id: \.value) { Text($0.name).tag($0.value) }
+                )
+            )
+            saatSatiri(Binding(
+                get: {
+                    Calendar.current.date(
+                        bySettingHour: metrics.reminderSettings.hour,
+                        minute: metrics.reminderSettings.minute, second: 0, of: .now
+                    ) ?? .now
+                },
+                set: { date in
+                    let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                    update(weighIn: {
+                        $0.hour = parts.hour ?? 8
+                        $0.minute = parts.minute ?? 0
+                    })
                 }
-                DatePicker("Saat", selection: Binding(
-                    get: {
-                        Calendar.current.date(
-                            bySettingHour: metrics.reminderSettings.hour,
-                            minute: metrics.reminderSettings.minute, second: 0, of: .now
-                        ) ?? .now
-                    },
-                    set: { date in
-                        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-                        update(weighIn: {
-                            $0.hour = parts.hour ?? 8
-                            $0.minute = parts.minute ?? 0
-                        })
-                    }
-                ), displayedComponents: .hourAndMinute)
-            }
-        } header: {
-            Text("Kilo")
+            ))
         }
-        .listRowBackground(Color.ftCard)
     }
 
     // MARK: - Yardımcılar
-    private func row(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Text(value).monospacedDigit().foregroundStyle(Color.ftTextSecondary)
+    private func saatSatiri(_ secim: Binding<Date>) -> some View {
+        AyarSatiri(baslik: "Saat") {
+            DatePicker("Saat", selection: secim, displayedComponents: .hourAndMinute)
+                .labelsHidden()
         }
     }
 
@@ -270,5 +247,27 @@ struct RemindersView: View {
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
         }
+    }
+}
+
+/// Bölüm başlığı: modül renginde küçük fırça noktası + ad.
+private struct HatirlaticiBasligi: View {
+    let metin: String
+    let renk: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            FircaCemberSekli(kalinlik: 3.5, tohum: metin.count)
+                .fill(renk)
+                .frame(width: 10, height: 10)
+                .accessibilityHidden(true)
+            Text(metin)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color.ftText)
+        }
+        .padding(.top, 24)
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

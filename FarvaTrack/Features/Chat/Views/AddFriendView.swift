@@ -31,12 +31,10 @@ struct AddFriendView: View {
                     searchList
                 }
             }
-            .ftScreenBackground()
-            .navigationTitle("Arkadaş ekle")
-            .navigationBarTitleDisplayMode(.inline)
+            .klasikEkran("Arkadaş ekle")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button { dismiss() } label: { Image(systemName: "xmark").foregroundStyle(KlasikRenk.vurgu) }
                         .accessibilityLabel("Kapat")
                 }
             }
@@ -52,75 +50,82 @@ struct AddFriendView: View {
 
     // MARK: Arama
 
+    /// Arama (klasik tasarım, 2026-12-02): fırça altı çizili arama satırı, kartsız sonuçlar, fırça ayırıcılar.
     private var searchList: some View {
-        List {
-            Section {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Color.ftTextSecondary)
-                    Text("@").foregroundStyle(Color.ftTextSecondary)
-                    TextField("kullanıcı adı", text: $friends.query)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($searchFocused)
-                        .accessibilityLabel("Kullanıcı adıyla ara")
-                    if friends.isSearching { ProgressView().controlSize(.small) }
-                }
-            } footer: {
-                if let me = friends.me {
-                    HStack(spacing: 4) {
-                        Text("Senin kullanıcı adın: @\(me.username)")
-                        Button("Değiştir") {
-                            friends.usernameInput = me.username
-                            editingUsername = true
-                        }
-                        .font(.footnote.weight(.semibold))
-                    }
-                }
+        KlasikAyarKaydirma {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(KlasikRenk.eksen)
+                Text("@").foregroundStyle(KlasikRenk.eksen)
+                TextField("kullanıcı adı", text: $friends.query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($searchFocused)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.ftText)
+                    .accessibilityLabel("Kullanıcı adıyla ara")
+                if friends.isSearching { ProgressView().controlSize(.small) }
             }
-            .listRowBackground(Color.ftCard)
+            .font(.system(size: 18))
+            .frame(minHeight: 48)
+            .overlay(alignment: .bottom) {
+                FircaCizgiSekli(kalinlik: 1, tohum: 241).fill(KlasikRenk.tik.opacity(0.7)).frame(height: 4)
+            }
+
+            if let me = friends.me {
+                HStack(spacing: 4) {
+                    Text("Senin kullanıcı adın: @\(me.username) ·")
+                    Button("Değiştir") {
+                        friends.usernameInput = me.username
+                        editingUsername = true
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(KlasikRenk.vurgu)
+                }
+                .font(.system(size: 12.5))
+                .foregroundStyle(Color.ftTextSecondary)
+                .padding(.top, 10)
+            }
 
             if !friends.query.isEmpty {
-                Section("Sonuçlar") {
-                    if friends.results.isEmpty, !friends.isSearching {
-                        Text("Bu adla başlayan kimse yok.")
-                            .foregroundStyle(Color.ftTextSecondary)
-                    }
-                    ForEach(friends.results) { profile in
-                        FriendResultRow(profile: profile, friends: friends, onOpenPersonal: onOpenPersonal)
-                    }
+                AyarBolumu(metin: "Sonuçlar")
+                if friends.results.isEmpty, !friends.isSearching {
+                    Text("Bu adla başlayan kimse yok.")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color.ftTextSecondary)
                 }
-                .listRowBackground(Color.ftCard)
+                ForEach(Array(friends.results.enumerated()), id: \.element.id) { index, profile in
+                    if index > 0 { FircaAyirici(tohum: index).opacity(0.7) }
+                    FriendResultRow(profile: profile, friends: friends, onOpenPersonal: onOpenPersonal)
+                }
             }
 
             if !friends.incoming.isEmpty {
-                Section("Gelen istekler") {
-                    ForEach(friends.incoming) { request in
-                        FriendRequestRow(request: request, friends: friends) {
-                            onOpenRoom(ChatID.make(request.from.userID, request.to.userID))
-                        }
+                AyarAyiraci(tohum: 31)
+                AyarBolumu(metin: "Gelen istekler")
+                ForEach(friends.incoming) { request in
+                    FriendRequestRow(request: request, friends: friends) {
+                        onOpenRoom(ChatID.make(request.from.userID, request.to.userID))
                     }
                 }
-                .listRowBackground(Color.ftCard)
             }
 
             if !friends.outgoing.isEmpty {
-                Section("Gönderdiğin istekler") {
-                    ForEach(friends.outgoing) { request in
-                        HStack(spacing: 12) {
-                            FriendIdentity(profile: request.to)
-                            Spacer()
-                            Button("Geri çek") { Task { await friends.remove(request) } }
-                                .font(.subheadline)
-                                .buttonStyle(.borderless)
-                                .tint(Color.ftTextSecondary)
-                                .disabled(friends.busy.contains(request.to.userID))
-                        }
+                AyarAyiraci(tohum: 32)
+                AyarBolumu(metin: "Gönderdiğin istekler")
+                ForEach(friends.outgoing) { request in
+                    HStack(spacing: 12) {
+                        FriendIdentity(profile: request.to)
+                        Spacer()
+                        Button("Geri çek") { Task { await friends.remove(request) } }
+                            .font(.system(size: 15))
+                            .foregroundStyle(KlasikRenk.eksen)
+                            .frame(minHeight: 44)
+                            .disabled(friends.busy.contains(request.to.userID))
                     }
+                    .frame(minHeight: 64)
                 }
-                .listRowBackground(Color.ftCard)
             }
         }
-        .scrollContentBackground(.hidden)
         .onAppear { if friends.incoming.isEmpty { searchFocused = true } }
     }
 }
@@ -139,6 +144,7 @@ private struct UsernameSetupView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(isChange ? "Kullanıcı adını değiştir" : "Önce bir kullanıcı adı seç")
                         .font(.title3.bold())
+                        .foregroundStyle(Color.ftText)
                     Text("Arkadaşların seni bu adla bulup ekleyecek. Harf, rakam, nokta ve alt çizgi kullanabilirsin.")
                         .font(.subheadline)
                         .foregroundStyle(Color.ftTextSecondary)
@@ -155,9 +161,11 @@ private struct UsernameSetupView: View {
                         .onSubmit(save)
                         .accessibilityLabel("Kullanıcı adı")
                 }
-                .padding(.horizontal, 14)
+                .foregroundStyle(Color.ftText)
                 .frame(height: Constants.Layout.fieldHeight)
-                .background(Color.ftCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(alignment: .bottom) {
+                    FircaCizgiSekli(kalinlik: 1, tohum: 251).fill(KlasikRenk.tik.opacity(0.7)).frame(height: 4)
+                }
 
                 let normalized = ChatUsername.normalize(friends.usernameInput)
                 if let problem = friends.usernameProblem {
@@ -170,14 +178,17 @@ private struct UsernameSetupView: View {
                         .foregroundStyle(Color.ftTextSecondary)
                 }
 
-                Button("Kaydet", action: save)
-                    .buttonStyle(PrimaryButtonStyle(isLoading: friends.isSavingUsername))
+                Button(action: save) {
+                    if friends.isSavingUsername { ProgressView().tint(Color(hex: "#F7EBD3")) } else { Text("Kaydet") }
+                }
+                    .buttonStyle(.klasikDolgu)
+                    .frame(maxWidth: .infinity)
                     .disabled(friends.isSavingUsername || !ChatUsername.isValid(normalized))
 
                 if isChange {
                     Button("Vazgeç", action: onDone)
                         .frame(maxWidth: .infinity)
-                        .tint(Color.ftTextSecondary)
+                        .foregroundStyle(KlasikRenk.eksen)
                 }
             }
             .padding(Constants.Layout.screenPadding)
@@ -200,15 +211,15 @@ struct FriendIdentity: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AvatarView(name: profile.displayName, photoURL: profile.photoURL)
-                .frame(width: 40, height: 40)
+            HalkaliAvatar(name: profile.displayName, photoURL: profile.photoURL, boy: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text(profile.displayName.isEmpty ? "@\(profile.username)" : profile.displayName)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.ftText)
                     .lineLimit(1)
                 if !profile.username.isEmpty {
                     Text("@\(profile.username)")
-                        .font(.caption)
+                        .font(.system(size: 13))
                         .foregroundStyle(Color.ftTextSecondary)
                         .lineLimit(1)
                 }
@@ -234,10 +245,9 @@ private struct FriendResultRow: View {
                     Haptics.impact(.light)
                     onOpenPersonal()
                 } label: {
-                    Text("Kendime not").font(.subheadline.weight(.semibold))
+                    Text("Kendime not")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.ftAccent)
+                .buttonStyle(.klasikDolgu)
                 .accessibilityLabel("Kendime not sohbetini aç")
             case .friend:
                 Label("Arkadaşsınız", systemImage: "checkmark")
@@ -251,6 +261,7 @@ private struct FriendResultRow: View {
                 actionButton("Ekle")
             }
         }
+        .frame(minHeight: 64)
     }
 
     private func actionButton(_ title: String) -> some View {
@@ -260,11 +271,10 @@ private struct FriendResultRow: View {
             if friends.busy.contains(profile.userID) {
                 ProgressView().controlSize(.small)
             } else {
-                Text(title).font(.subheadline.weight(.semibold))
+                Text(title)
             }
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Color.ftAccent)
+        .buttonStyle(.klasikDolgu)
         .disabled(friends.busy.contains(profile.userID))
         .accessibilityLabel("\(profile.displayName) kişisini \(title == "Ekle" ? "arkadaş olarak ekle" : "kabul et")")
     }
@@ -288,12 +298,12 @@ struct FriendRequestRow: View {
                     Task { await friends.remove(request) }
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.subheadline.weight(.bold))
-                        .frame(width: 34, height: 34)
-                        .background(Color.ftCardElevated, in: Circle())
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(KlasikRenk.eksen)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
-                .tint(.white)
+                .buttonStyle(.plain)
                 .accessibilityLabel("\(request.from.displayName) isteğini reddet")
 
                 Button {
@@ -301,13 +311,9 @@ struct FriendRequestRow: View {
                         if await friends.accept(request) { onAccepted() }
                     }
                 } label: {
-                    Image(systemName: "checkmark")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Color.ftAccent, in: Circle())
+                    Text("Kabul et")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.klasikDolgu)
                 .accessibilityLabel("\(request.from.displayName) isteğini kabul et")
             }
         }

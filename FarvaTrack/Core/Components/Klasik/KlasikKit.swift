@@ -410,6 +410,215 @@ struct AyarSecimSatiri<Deger: Hashable>: View {
     }
 }
 
+// MARK: - Ayar ekranları (Ayarlar, Hatırlatıcılar, Profili düzenle, Arkadaş ekle)
+// Önizleme: https://claude.ai/artifact/94AJAdAcWfERoYD6KAF1gP (Tur 5 · A)
+
+/// Kâğıt zeminde kaydırılan ayar listesi: kartsız, kenarları eriyen.
+struct KlasikAyarKaydirma<Icerik: View>: View {
+    @ViewBuilder var icerik: () -> Icerik
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { icerik() }
+                .padding(.horizontal, Constants.Layout.screenPadding)
+                .padding(.bottom, 40)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .kenarErimesi()
+    }
+}
+
+/// Bölümün altındaki küçük açıklama.
+struct AyarDipnotu: View {
+    let metin: String
+    var body: some View {
+        Text(metin)
+            .font(.system(size: 12.5))
+            .foregroundStyle(Color.ftTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Bölümler arasında fırça ayırıcı (üstte biraz boşlukla).
+struct AyarAyiraci: View {
+    var tohum = 1
+    var body: some View { FircaAyirici(tohum: tohum).padding(.top, 18) }
+}
+
+/// Satır sonundaki küçük ok.
+struct KlasikOk: View {
+    var renk: Color = KlasikRenk.soluk
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(renk.opacity(0.75))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Başka ekrana geçen satır: ad, sağda isteğe bağlı değer ve ok. `NavigationLink` / `Button` etiketi olarak kullanılır.
+struct AyarGecisSatiri: View {
+    let baslik: String
+    var deger: String? = nil
+    var renk: Color = Color.ftText
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(baslik).foregroundStyle(renk)
+            Spacer(minLength: 12)
+            if let deger { Text(deger).foregroundStyle(Color.ftText).monospacedDigit() }
+            KlasikOk(renk: renk == Color.ftText ? KlasikRenk.soluk : renk)
+        }
+        .font(.system(size: 16))
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Kiremit renkli yazı düğmesi satırı ("Şifre sıfırlama bağlantısı gönder", "Dışa aktar").
+struct AyarEylemSatiri: View {
+    let baslik: String
+    var yukleniyor = false
+    let eylem: () -> Void
+
+    var body: some View {
+        Button(action: eylem) {
+            HStack {
+                Text(baslik).foregroundStyle(KlasikRenk.vurgu)
+                Spacer(minLength: 8)
+                if yukleniyor { ProgressView().controlSize(.small) }
+            }
+            .font(.system(size: 16))
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// El çizimi anahtar: açıkken kiremit dolgulu, kapalıyken soluk kâğıt; top kayarak geçer.
+struct KlasikAnahtarStili: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        KlasikAnahtar(configuration: configuration)
+    }
+}
+
+private struct KlasikAnahtar: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.isEnabled) private var etkin
+
+    var body: some View {
+        let acik = configuration.isOn
+        Button {
+            Haptics.selection()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { configuration.isOn.toggle() }
+        } label: {
+            HStack(spacing: 12) {
+                configuration.label
+                    .font(.system(size: 16))
+                    .foregroundStyle(Color.ftText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack(alignment: acik ? .trailing : .leading) {
+                    AnahtarYoluSekli()
+                        .fill(acik ? KlasikRenk.tik.opacity(0.85) : Color(hex: "#E6D6B4").opacity(0.55))
+                        .overlay(AnahtarYoluSekli().stroke(acik ? KlasikRenk.tikKoyu : KlasikRenk.soluk, lineWidth: 1.1))
+                    AnahtarTopuSekli()
+                        .fill(Color(hex: "#F4E8CF"))
+                        .overlay(AnahtarTopuSekli().stroke(acik ? KlasikRenk.tikKoyu : KlasikRenk.soluk, lineWidth: 1))
+                        .frame(width: 15, height: 15)
+                        .padding(.horizontal, 6.5)
+                }
+                .frame(width: 46, height: 28)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(etkin ? 1 : 0.45)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
+    }
+}
+
+/// Elle çekilmiş kapsül (46×28 tasarım ölçüsünden ölçeklenir).
+private struct AnahtarYoluSekli: Shape {
+    func path(in r: CGRect) -> Path {
+        let sx = r.width / 46, sy = r.height / 28
+        func n(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x * sx, y: r.minY + y * sy) }
+        var p = Path()
+        p.move(to: n(14, 3.6))
+        p.addCurve(to: n(3.5, 14.3), control1: n(8, 3.4), control2: n(3.3, 8.3))
+        p.addCurve(to: n(14.3, 24.4), control1: n(3.7, 20), control2: n(8.4, 24.7))
+        p.addLine(to: n(32.2, 24.4))
+        p.addCurve(to: n(42.5, 13.8), control1: n(38.2, 24.6), control2: n(42.7, 19.6))
+        p.addCurve(to: n(31.7, 3.6), control1: n(42.3, 8), control2: n(37.6, 3.3))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Tam daire olmayan, elle çizilmiş top.
+private struct AnahtarTopuSekli: Shape {
+    func path(in r: CGRect) -> Path {
+        let s = r.width / 15
+        func n(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.midX + x * s, y: r.midY + y * s) }
+        var p = Path()
+        p.move(to: n(0, -7.4))
+        p.addCurve(to: n(7.4, 0.2), control1: n(4.3, -7.5), control2: n(7.6, -4.1))
+        p.addCurve(to: n(-0.1, 7.3), control1: n(7.3, 4.2), control2: n(3.9, 7.4))
+        p.addCurve(to: n(-7.3, -0.2), control1: n(-4.3, 7.2), control2: n(-7.4, 3.9))
+        p.addCurve(to: n(0, -7.4), control1: n(-7.2, -4.2), control2: n(-4.0, -7.3))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Fırçayla boyanmış dolgulu düğme ("Ekle", "Kendime not").
+struct KlasikDolguDugmeStili: ButtonStyle {
+    @Environment(\.isEnabled) private var etkin
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color(hex: "#F7EBD3"))
+            .padding(.horizontal, 16)
+            .frame(minWidth: 86, minHeight: 32)
+            .background(FircaDugmeSekli().fill(Color(hex: "#8E2A22").opacity(0.92)))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(etkin ? 1 : 0.5)
+    }
+}
+
+/// Kenarları hafif dalgalı, elle boyanmış dikdörtgen (110×32 tasarım ölçüsünden ölçeklenir).
+private struct FircaDugmeSekli: Shape {
+    func path(in r: CGRect) -> Path {
+        let sx = r.width / 110, sy = r.height / 32
+        func n(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x * sx, y: r.minY + y * sy) }
+        var p = Path()
+        p.move(to: n(8, 4.2))
+        p.addCurve(to: n(102, 3.6), control1: n(30, 2.6), control2: n(80, 2.4))
+        p.addCurve(to: n(102.6, 28.2), control1: n(107.6, 6.8), control2: n(108.4, 24))
+        p.addCurve(to: n(8.2, 28.6), control1: n(80.6, 30), control2: n(32.6, 30.2))
+        p.addCurve(to: n(8, 4.2), control1: n(2.6, 24.6), control2: n(2.4, 8.4))
+        p.closeSubpath()
+        return p
+    }
+}
+
+extension ButtonStyle where Self == KlasikDolguDugmeStili {
+    static var klasikDolgu: KlasikDolguDugmeStili { KlasikDolguDugmeStili() }
+}
+
+extension ToggleStyle where Self == KlasikAnahtarStili {
+    static var klasik: KlasikAnahtarStili { KlasikAnahtarStili() }
+}
+
 /// Altı fırça çizgili sayı girişi.
 struct AyarSayiGirisi: View {
     let baslik: String

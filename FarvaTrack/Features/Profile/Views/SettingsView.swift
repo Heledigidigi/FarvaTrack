@@ -18,125 +18,74 @@ struct SettingsView: View {
         return "\(version) (\(build))"
     }
 
+    /// Ayarlar (klasik tasarım, 2026-12-02): kartsız satırlar, bölümler arasında fırça ayırıcı.
+    /// Hatırlatıcılar Profil'den açıldığı için burada ayrıca yer almaz.
     var body: some View {
-        List {
-            Section {
-                Picker("Tema", selection: $themeRaw) {
-                    ForEach(AppTheme.allCases) { theme in
-                        Text(theme.title).tag(theme.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: themeRaw) { _, _ in Haptics.selection() }
-                .accessibilityLabel("Tema")
-            } header: {
-                Text("Görünüm")
-            } footer: {
-                Text("Klasik: vintage kâğıt zemin ve krem kartlar. Koyu: koyu zemin ve bordo vurgu.")
+        KlasikAyarKaydirma {
+            AyarBolumu(metin: "Görünüm").padding(.top, -10)
+            AyarSatiri(baslik: "Tema") {
+                KlasikSekmeler(secenekler: AppTheme.allCases.map { ($0.rawValue, $0.title) }, secili: $themeRaw)
             }
-            .listRowBackground(Color.ftCard)
+            AyarDipnotu(metin: "Klasik: kâğıt zemin, kartsız çizimler. Koyu: koyu zemin, bordo vurgu.")
 
             if let user = auth.currentUser {
-                Section("Hesap") {
-                    HStack {
-                        Text("E-posta")
-                        Spacer()
-                        Text(user.email).foregroundStyle(Color.ftTextSecondary).lineLimit(1)
-                    }
-                    if auth.usesPasswordSignIn {
-                        Button {
-                            auth.email = user.email
-                            Task { await auth.sendPasswordReset() }
-                        } label: {
-                            Label("Şifre sıfırlama bağlantısı gönder", systemImage: "key.fill")
-                        }
-                        .disabled(auth.isWorking)
-                    }
+                AyarAyiraci(tohum: 2)
+                AyarBolumu(metin: "Hesap")
+                AyarSatiri(baslik: "E-posta") {
+                    Text(user.email).foregroundStyle(Color.ftTextSecondary).lineLimit(1)
                 }
-                .listRowBackground(Color.ftCard)
-
-                Section("Bildirimler") {
-                    NavigationLink {
-                        RemindersView()
-                    } label: {
-                        Label("Hatırlatıcılar", systemImage: "bell.badge.fill")
+                if auth.usesPasswordSignIn {
+                    AyarEylemSatiri(baslik: "Şifre sıfırlama bağlantısı gönder", yukleniyor: auth.isWorking) {
+                        auth.email = user.email
+                        Task { await auth.sendPasswordReset() }
                     }
+                    .disabled(auth.isWorking)
                 }
-                .listRowBackground(Color.ftCard)
 
-                Section {
-                    Toggle(isOn: Binding(get: { !PushManager.shared.muted }, set: { PushManager.shared.muted = !$0 })) {
-                        Label("Sohbet bildirimleri", systemImage: "bell.badge")
-                    }
-                    .tint(Color.ftAccent)
+                AyarAyiraci(tohum: 3)
+                AyarBolumu(metin: "Sohbet")
+                Toggle("Sohbet bildirimleri", isOn: Binding(get: { !PushManager.shared.muted }, set: { PushManager.shared.muted = !$0 }))
                     .accessibilityHint(PushManager.shared.statusText)
-                    Toggle(isOn: $autoSaveChatMedia) {
-                        Label("Gelen fotoğraf ve videoları Fotoğraflar'a kaydet", systemImage: "photo.on.rectangle.angled")
-                    }
-                    .tint(Color.ftAccent)
-                    Toggle(isOn: $chatDataSaver) {
-                        Label("Veri tasarrufu", systemImage: "antenna.radiowaves.left.and.right.slash")
-                    }
-                    .tint(Color.ftAccent)
+                Toggle("Gelen fotoğrafları Fotoğraflar'a kaydet", isOn: $autoSaveChatMedia)
+                Toggle("Veri tasarrufu", isOn: $chatDataSaver)
                     .accessibilityHint("Açıkken fotoğraf ve videolar küçültülerek daha hızlı gönderilir")
-                    NavigationLink {
-                        ChatStorageView()
-                    } label: {
-                        Label("Bulut depolaması", systemImage: "externaldrive.fill.badge.icloud")
-                    }
-                } header: {
-                    Text("Sohbet")
-                } footer: {
-                    Text("\(PushManager.shared.statusText) Fotoğraf kaydetme açıkken karşı taraftan gelen fotoğraf ve videolar orijal kalitesinde Fotoğraflar'a eklenir. Fotoğraf ve videolar varsayılan olarak orijinal kalitede gider; veri tasarrufu açıkken küçültülüp (2048 px fotoğraf, 720p video) daha hızlı gönderilir.")
+                NavigationLink {
+                    ChatStorageView()
+                } label: {
+                    AyarGecisSatiri(baslik: "Bulut depolaması")
                 }
-                .listRowBackground(Color.ftCard)
+                .buttonStyle(.plain)
+                AyarDipnotu(metin: "\(PushManager.shared.statusText) Fotoğraf ve videolar orijinal kalitede gider; veri tasarrufu açıkken küçültülür (2048 px fotoğraf, 720p video).")
 
-                Section {
-                    if let exportURL {
-                        ShareLink(item: exportURL) {
-                            Label("Dışa aktarılan dosyayı paylaş", systemImage: "square.and.arrow.up")
-                        }
-                    } else {
-                        Button {
-                            export(user)
-                        } label: {
-                            Label("Verilerimi dışa aktar (JSON)", systemImage: "arrow.down.doc.fill")
-                        }
+                AyarAyiraci(tohum: 4)
+                AyarBolumu(metin: "Veriler")
+                if let exportURL {
+                    ShareLink(item: exportURL) {
+                        AyarGecisSatiri(baslik: "Dışa aktarılan dosyayı paylaş", renk: KlasikRenk.vurgu)
                     }
-                } header: {
-                    Text("Veriler")
-                } footer: {
-                    Text(exportError ?? "Antrenman, beslenme, su, uyku, kilo, ölçü ve sayaç kayıtlarının tamamı tek bir dosyaya yazılır.")
+                    .buttonStyle(.plain)
+                } else {
+                    AyarEylemSatiri(baslik: "Verilerimi dışa aktar") { export(user) }
                 }
-                .listRowBackground(Color.ftCard)
-
-                Section {
-                    NavigationLink {
-                        DeleteAccountView()
-                    } label: {
-                        Label("Hesabı sil", systemImage: "trash.fill")
-                            .foregroundStyle(Color.ftDanger)
-                    }
+                AyarDipnotu(metin: exportError ?? "Antrenman, beslenme, su, uyku, kilo, ölçü ve sayaç kayıtlarının tamamı tek bir dosyaya yazılır.")
+                NavigationLink {
+                    DeleteAccountView()
+                } label: {
+                    AyarGecisSatiri(baslik: "Hesabı sil", renk: KlasikRenk.vurgu)
                 }
-                .listRowBackground(Color.ftCard)
+                .buttonStyle(.plain)
+                .padding(.top, 6)
             }
 
-            Section("Hakkında") {
-                HStack {
-                    Text("Sürüm")
-                    Spacer()
-                    Text(appVersion).monospacedDigit().foregroundStyle(Color.ftTextSecondary)
-                }
-                Text("FarvaTrack sağlık verilerini genel takip amacıyla gösterir; tıbbi teşhis veya tedavi yerine geçmez.")
-                    .font(.footnote)
-                    .foregroundStyle(Color.ftTextSecondary)
+            AyarAyiraci(tohum: 5)
+            AyarBolumu(metin: "Hakkında")
+            AyarSatiri(baslik: "Sürüm") {
+                Text(appVersion).monospacedDigit().foregroundStyle(Color.ftTextSecondary)
             }
-            .listRowBackground(Color.ftCard)
+            AyarDipnotu(metin: "FarvaTrack sağlık verilerini genel takip amacıyla gösterir; tıbbi teşhis veya tedavi yerine geçmez.")
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .ftScreenBackground()
-        .navigationTitle("Ayarlar")
+        .toggleStyle(.klasik)
+        .klasikEkran("Ayarlar")
     }
 
     private func export(_ user: AppUser) {
@@ -164,50 +113,60 @@ struct DeleteAccountView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("Bu işlem geri alınamaz", systemImage: "exclamationmark.triangle.fill")
-                        .font(.headline)
-                        .foregroundStyle(Color.ftDanger)
-                    Text("Hesabınla birlikte şunlar kalıcı olarak silinir:")
-                    Text("• Profilin ve profil fotoğrafın\n• Antrenman, beslenme, su, uyku, kilo ve ölçü kayıtların\n• Biyolojik atık sayacı kayıtların\n• Özel yiyecek ve egzersizlerin, favorilerin")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.ftTextSecondary)
-                    Text("İstersen önce Ayarlar → Verilerimi dışa aktar ile bir kopyasını alabilirsin.")
-                        .font(.footnote)
-                        .foregroundStyle(Color.ftTextSecondary)
-                }
-                .padding(.vertical, 4)
+        KlasikAyarKaydirma {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Bu işlem geri alınamaz", systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(KlasikRenk.vurgu)
+                Text("Hesabınla birlikte şunlar kalıcı olarak silinir:")
+                    .foregroundStyle(Color.ftText)
+                Text("• Profilin ve profil fotoğrafın\n• Antrenman, beslenme, su, uyku, kilo ve ölçü kayıtların\n• Biyolojik atık sayacı kayıtların\n• Özel yiyecek ve egzersizlerin, favorilerin")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.ftTextSecondary)
+                AyarDipnotu(metin: "İstersen önce Ayarlar → Verilerimi dışa aktar ile bir kopyasını alabilirsin.")
             }
+            .padding(.top, 4)
 
             if auth.usesPasswordSignIn {
-                Section("Kimliğini doğrula") {
-                    SecureField("Şifren", text: $password)
-                        .textContentType(.password)
-                }
-            }
-
-            Section {
-                Toggle("Verilerimin geri alınamayacak şekilde silineceğini anlıyorum", isOn: $understood)
-            }
-
-            Section {
-                Button(role: .destructive) {
-                    showConfirmation = true
-                } label: {
-                    HStack {
-                        Spacer()
-                        if auth.isWorking { ProgressView() } else { Text("Hesabımı Kalıcı Olarak Sil").bold() }
-                        Spacer()
+                AyarAyiraci(tohum: 6)
+                AyarBolumu(metin: "Kimliğini doğrula")
+                SecureField("Şifren", text: $password)
+                    .textContentType(.password)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Color.ftText)
+                    .frame(minHeight: 44)
+                    .overlay(alignment: .bottom) {
+                        FircaCizgiSekli(kalinlik: 1, tohum: 231).fill(KlasikRenk.tik.opacity(0.75)).frame(height: 4)
                     }
-                }
-                .disabled(!canDelete)
             }
+
+            AyarAyiraci(tohum: 7)
+            Toggle("Verilerimin geri alınamayacak şekilde silineceğini anlıyorum", isOn: $understood)
+                .padding(.top, 8)
+
+            Button(role: .destructive) {
+                showConfirmation = true
+            } label: {
+                HStack {
+                    Spacer()
+                    if auth.isWorking {
+                        ProgressView()
+                    } else {
+                        Text("Hesabımı kalıcı olarak sil").font(.system(size: 17, weight: .semibold))
+                    }
+                    Spacer()
+                }
+                .foregroundStyle(KlasikRenk.vurgu)
+                .frame(minHeight: 50)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canDelete)
+            .opacity(canDelete ? 1 : 0.4)
+            .padding(.top, 18)
         }
-        .scrollContentBackground(.hidden)
-        .ftScreenBackground()
-        .navigationTitle("Hesabı Sil")
+        .toggleStyle(.klasik)
+        .klasikEkran("Hesabı Sil")
         .confirmationDialog("Hesabın ve tüm verilerin silinecek.", isPresented: $showConfirmation, titleVisibility: .visible) {
             Button("Sil", role: .destructive) {
                 Task {
