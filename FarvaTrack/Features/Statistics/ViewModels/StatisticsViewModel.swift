@@ -86,6 +86,9 @@ final class StatisticsViewModel {
     /// Program uyumunun gün gün hâli (son 30 gün, eskiden yeniye); program yoksa boş.
     private(set) var programGunleri: [ProgramGunu] = []
     private(set) var isLoading = false
+    /// Gün başı → o günün toplam adımı (herbaryum takvimi için; son iki yıl).
+    private(set) var gunlukAdim: [Date: Double] = [:]
+    private(set) var adimHedefi: Double = 0
 
     @ObservationIgnored private var samples = StatisticsSamples()
     @ObservationIgnored private var goals: [StatMetric: Double] = [:]
@@ -137,6 +140,11 @@ final class StatisticsViewModel {
 
         let weights = (try? context.fetch(FetchDescriptor<WeightEntry>(predicate: #Predicate { $0.ownerID == owner && $0.date >= start }))) ?? []
         data.weight = weights.map { ($0.date, $0.weightKg) }
+
+        var gunluk: [Date: Double] = [:]
+        for ornek in data.steps { gunluk[calendar.startOfDay(for: ornek.date), default: 0] += ornek.value }
+        gunlukAdim = gunluk
+        adimHedefi = Double(user.dailyStepGoal)
 
         goals = [
             .steps: Double(user.dailyStepGoal),

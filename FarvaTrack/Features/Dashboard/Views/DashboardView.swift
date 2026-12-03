@@ -300,7 +300,10 @@ struct DashboardView: View {
                     .foregroundStyle(Color.ftText)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                NavigationLink(value: AppRoute.statistics) {
+                // İstatistik yerine adım grafiği + herbaryum
+                NavigationLink {
+                    AdimHerbaryumView()
+                } label: {
                     Text("Tümü")
                         .font(.system(size: 13))
                         .foregroundStyle(OzetRenk.tumu)

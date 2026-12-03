@@ -111,7 +111,7 @@ private struct RozetSatiri: View {
 // MARK: - Ortak blok
 
 /// Başlık satırı: fırça noktası + ad, sağda değişim.
-private struct BlokBasligi: View {
+struct BlokBasligi: View {
     let ad: String
     let renk: Color
     var degisim: Double?
@@ -135,7 +135,7 @@ private struct BlokBasligi: View {
 }
 
 /// Tek tip gün grafiği: aynı boy, aynı sütun genişliği, aynı eksen ve hedef çizgisi.
-private struct GunSutunlari: View {
+struct GunSutunlari: View {
     enum Sutun { case bos, dolu(Double, tutan: Bool), plan(yapildi: Bool) }
     let gunler: [Date]
     let sutunlar: [Sutun]
@@ -240,7 +240,7 @@ private struct ProgramUyumBlogu: View {
 
 // MARK: - Metrik
 
-private struct MetrikBlogu: View {
+struct MetrikBlogu: View {
     let kart: MetricCard
 
     private var m: StatMetric { kart.metric }
