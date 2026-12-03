@@ -12,6 +12,8 @@ Klasik tasarımlı bir ekranda çalışırken oku.
 
 - Beslenme (2026-12-03; tuval Tur 9 · tabak 3, makro a): tarihli Bugün başlığı (gün okları ve ekle sağda), `SusluTabak` (dalgalı porselen, çelenk, altın filetolar, öğünler iç çemberde ince yaylar; leke yok), iki yanında `GumusTakim`, altında `MakroHalkalari` (üç fırça halkası), kartsız öğünler; silme basılı tutunca. Parçalar `Features/Nutrition/Views/BeslenmeTabagi.swift`.
 
+- Özet tavşanı (2026-12-03; önizleme https://claude.ai/artifact/Hxi6pPkXWNx3xP9FCrM7XH): `Features/Dashboard/Views/OzetTavsani.swift`, Özet köküne katman. Temadan bağımsız sulu boya (`TavsanAlt`, `TavsanYan`; yandakinin altı yumuşak erir). Özet açıkken 5 dakikada bir %10 olasılık; yarı yarıya sekme çubuğu kenarından (sağda) ya da ekranın ortasında sağ kenardan. Dokunulmazsa bakıp yavaşça saklanır (4,8 sn), dokununca ürküp kaçar (soft haptic). Kesik kenar görünmesin diye: yalnız saklandığı kenardan kesilir, eksenler kesik kenarda; alttaki yukarı kaymaz, yandaki sola kaymaz. Hareketi azalt açıkken çıkmaz.
+
 ## Klasik tema (2026-11-25)
 
 - `AppTheme` (`Utilities/Theme/AppTheme.swift`): `.klasik` (varsayılan) / `.koyu`; `@AppStorage("app.theme")`, Ayarlar → Görünüm (bölümlü seçici). Koyu tema önceki görünümün aynısı.
