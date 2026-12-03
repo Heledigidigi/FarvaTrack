@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # derleme loglarını ci-logs branch'ine yazmak için
-  actions: read     # main'de: aynı commit bir dalda zaten geçti mi diye bakmak için
+  contents: write   # derleme loglarını ci-logs branch'ine yazmak ve yeşil dalı main'e birleştirmek için
+  actions: write    # main'de: aynı commit bir dalda geçti mi; birleştirme sonrası main derlemesini başlatmak
 
 concurrency:
   group: build-${{ github.ref }}
@@ -171,6 +171,41 @@ jobs:
           name: FarvaTrack-IPA
           path: FarvaTrack.ipa
 
+      # Farklı sohbetlerde (oturumlarda) açılan dallar unutulup main'e girmeyince sonraki IPA'lar o işleri
+      # kaybediyordu. Artık her şey yeşilse dal burada main'e birleştirilir (önce hızlı ileri, olmazsa
+      # birleştirme commit'i). Çakışmada main'e dokunulmaz, STATUS.txt'de "main: CAKISMA" yazar.
+      # Birleştirilmesi istenmeyen deneme dalları "deneme/" ile başlamalı.
+      - name: Yesilse main'e birlestir
+        id: merge
+        if: >-
+          github.ref_name != 'main' && !startsWith(github.ref_name, 'deneme/') &&
+          steps.build.outcome == 'success' && steps.test.outcome == 'success' && steps.worker_test.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          behind=$(gh api "repos/$REPO/compare/$GITHUB_SHA...main" --jq .ahead_by || echo "?")
+          echo "behind=$behind" >> "$GITHUB_OUTPUT"
+          if gh api -X PATCH "repos/$REPO/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false >/dev/null 2>&1; then
+            echo "result=hizli-ileri (bu dalin IPA'si tam)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # main bu dal açıldıktan sonra ilerlemiş (başka oturumun işi): ikisini birleştir.
+          # 201 birleşti, 204 zaten içeriyor, 409 çakışma (gh hata kodu döner; pipefail adımı kesmesin).
+          resp=$(gh api -X POST "repos/$REPO/merges" -f base=main -f head="$GITHUB_SHA" \
+                   -f commit_message="$GITHUB_REF_NAME dalı main'e birleşti (CI)" -i 2>/dev/null || true)
+          code=$(printf '%s\n' "$resp" | awk 'NR==1 {print $2}')
+          case "$code" in
+            201)
+              # GITHUB_TOKEN ile yapılan push derleme başlatmaz: birleşik IPA için main'i elle tetikle.
+              gh workflow run build.yml --ref main -R "$REPO" || true
+              echo "result=birlestirildi; BIRLESIK IPA main'in yeni derlemesinde (bu dalin IPA'sinda $behind is eksik)" >> "$GITHUB_OUTPUT" ;;
+            204) echo "result=zaten main'de" >> "$GITHUB_OUTPUT" ;;
+            409) echo "result=CAKISMA: main'e birlestirilemedi, elle cozulmeli" >> "$GITHUB_OUTPUT"
+                 echo "::warning::$GITHUB_REF_NAME main ile çakışıyor; birleştirilmedi." ;;
+            *)   echo "result=HATA ($code): birlestirilemedi" >> "$GITHUB_OUTPUT" ;;
+          esac
+
       - name: Loglari ci-logs branch'ine yaz
         if: always()
         env:
@@ -178,6 +213,8 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           TEST_OUTCOME: ${{ steps.test.outcome }}
           WORKER_OUTCOME: ${{ steps.worker_test.outcome }}
+          MERGE_RESULT: ${{ steps.merge.outputs.result }}
+          BEHIND: ${{ steps.merge.outputs.behind }}
         run: |
           mkdir -p ci-out
           touch build.log test.log worker-test.log
@@ -188,6 +225,8 @@ jobs:
             echo "build: $BUILD_OUTCOME"
             echo "test: ${TEST_OUTCOME:-skipped}"
             echo "worker-test: ${WORKER_OUTCOME:-skipped}"
+            echo "main: ${MERGE_RESULT:-birlestirilmedi (main dali, deneme/ dali ya da kirmizi)}"
+            echo "main'in gerisinde: ${BEHIND:-?} commit"
             echo "time: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           } > ci-out/STATUS.txt
           grep -nE "error:|\*\* (BUILD|TEST) (SUCCEEDED|FAILED)" build.log | head -400 > ci-out/build-errors.txt || true
