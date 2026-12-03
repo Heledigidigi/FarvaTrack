@@ -672,8 +672,8 @@ private struct SkyCatsWallpaper: View {
     }
 
     private static let cats = [
-        Cat(asset: "TemaGoktenKediKucuk", frame: CGRect(x: 201, y: 259, width: 325, height: 372), phase: 1.7, depth: 0.6),
-        Cat(asset: "TemaGoktenKediBuyuk", frame: CGRect(x: 383, y: 571, width: 688, height: 748), phase: 0, depth: 1)
+        Cat(asset: "TemaGoktenKediKucuk", frame: CGRect(x: 202, y: 261, width: 326, height: 374), phase: 1.7, depth: 0.6),
+        Cat(asset: "TemaGoktenKediBuyuk", frame: CGRect(x: 384, y: 563, width: 696, height: 756), phase: 0, depth: 1)
     ]
 
     var body: some View {

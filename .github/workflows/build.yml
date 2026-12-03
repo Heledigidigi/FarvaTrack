@@ -41,9 +41,10 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.skip != 'true'
-    # Arm64 (Apple Silicon) makineleri sık sık kapasite yüzünden alınamıyor ("not acquired by Runner");
-    # Intel makine daha yavaş ama kuyrukta kalmıyor. Kapasite düzelince macos-15'e dönülebilir.
-    runs-on: macos-15-intel
+    # Apple Silicon (arm64): Intel makineden belirgin hızlı. 2026-12-02'de kapasite sorunu yüzünden
+    # macos-15-intel'e geçilmişti; derlemeler çok uzadığı için geri dönüldü. İş "not acquired by Runner"
+    # ile kuyrukta kalırsa geçici olarak macos-15-intel yazılabilir.
+    runs-on: macos-15
     timeout-minutes: 90
 
     steps:
