@@ -177,7 +177,7 @@ struct HerbaryumYapragi: View {
     private func izgara(_ r: HerbRenk) -> some View {
         let sutunlar = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
         return LazyVGrid(columns: sutunlar, spacing: 2) {
-            ForEach(0..<ay.bosluk, id: \.self) { i in
+            ForEach(0..<ay.bosluk, id: \.self) { _ in
                 Color.clear.aspectRatio(1 / 1.3, contentMode: .fit)
             }
             ForEach(ay.gunler) { gun in
@@ -569,6 +569,7 @@ struct HerbaryumCicekKarti: View {
                 .padding(.top, 10)
                 .overlay(alignment: .top) { Rectangle().fill(r.kartCizgi).frame(height: 1) }
             }
+            .frame(maxWidth: .infinity)
             .padding(EdgeInsets(top: 22, leading: 18, bottom: 16, trailing: 18))
             .background { kartZemini(r) }
             .padding(16)
