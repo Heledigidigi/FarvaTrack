@@ -12,6 +12,8 @@ struct FarvaTrackApp: App {
     init() {
         // Plist yoksa başlatılmaz; uygulama kurulum ekranıyla açılır (çökmez).
         FirebaseBootstrap.configureIfPossible()
+        // Temel ses ayarı: başka uygulamanın videosu/müziği kesilmez (ör. sohbet temasındaki sessiz video).
+        ChatAudioSession.shared.useAmbient()
 
         let container: ModelContainer
         do {

@@ -4,28 +4,36 @@ import AVFoundation
 // MARK: - Duvar kâğıdı
 
 /// Sohbetin arkasındaki tema zemini. Ekranı doldurur (güvenli alanı yok sayar).
+/// `visible`: üst çubuk ile yazma alanı arasındaki bölge; temanın önemli kısmı (güneş, kediler…) oraya yerleşir.
 /// "Hareketi azalt" açıkken animasyonlar durur, görsel sabit kalır.
 struct ChatThemeWallpaper: View {
     let choice: ChatThemeChoice
+    var visible: CGRect?
 
     var body: some View {
         switch choice.id {
         case .plain: Color.clear
-        case .rainbow: RainbowWallpaper()
-        case .pixelMeadow: PixelMeadowWallpaper()
-        case .hillCat: HillCatWallpaper(sky: choice.hillSky)
+        case .rainbow: RainbowWallpaper(visible: visible)
+        case .pixelMeadow: PixelMeadowWallpaper(visible: visible)
+        case .hillCat: HillCatWallpaper(sky: choice.hillSky, visible: visible)
+        case .skyCats: SkyCatsWallpaper(visible: visible)
         }
     }
 }
 
-/// İçeriği görsel uzayında (ör. 676 × 1200) çizer ve kabı dolduracak biçimde ölçekler.
+/// İçeriği temanın görsel uzayında (ör. 676 × 1200) çizer; ekranı doldurur ve önemli bölgeyi görünür alana
+/// kaydırır (`WallpaperFit`). Görsel aşağı kayınca üstte (y < 0) kalan şerit üst çubuğun arkasıdır: temalar
+/// orayı `TopExtension` ya da gökyüzü rengiyle doldurur.
 private struct ImageSpace<Content: View>: View {
-    let size: CGSize
+    let theme: ChatThemeID
+    let visible: CGRect?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        let space = theme.wallpaperSpace ?? (size: CGSize(width: 1, height: 1), focus: CGRect.zero)
+        let size = space.size
         GeometryReader { proxy in
-            let fill = AspectFill(image: size, container: proxy.size)
+            let fill = WallpaperFit(image: size, container: proxy.size, visible: visible, focus: space.focus)
             ZStack(alignment: .topLeading) { content() }
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
                 .scaleEffect(fill.scale, anchor: .topLeading)
@@ -33,6 +41,23 @@ private struct ImageSpace<Content: View>: View {
         }
         .clipped()
         .accessibilityHidden(true)
+    }
+}
+
+/// Görselin en üstteki şeridini yukarı doğru uzatır: görsel aşağı kaydırıldığında üst çubuğun arkasında
+/// açılan boşluğu aynı renklerle doldurur. Görselden önce (altına) çizilir.
+private struct TopExtension<Content: View>: View {
+    let width: CGFloat
+    var height: CGFloat = 360
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .frame(width: width, height: 2, alignment: .top)
+            .clipped()
+            .scaleEffect(x: 1, y: (height + 2) / 2, anchor: .bottom)
+            .frame(width: width, height: 2, alignment: .topLeading)
+            .allowsHitTesting(false)
     }
 }
 
@@ -64,11 +89,15 @@ private extension GraphicsContext {
 // MARK: - 1 · Gökkuşağı Cenneti
 
 private struct RainbowWallpaper: View {
+    let visible: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scene = RainbowScene()
 
     var body: some View {
-        ImageSpace(size: RainbowScene.size) {
+        ImageSpace(theme: .rainbow, visible: visible) {
+            TopExtension(width: RainbowScene.size.width) {
+                Image("TemaGokkusagi").resizable().frame(width: RainbowScene.size.width, height: RainbowScene.size.height)
+            }
             Image("TemaGokkusagi").resizable().frame(width: RainbowScene.size.width, height: RainbowScene.size.height)
             TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
                 Canvas { context, _ in
@@ -353,6 +382,7 @@ private final class RainbowScene {
 // MARK: - 2 · Piksel Çayır
 
 private struct PixelMeadowWallpaper: View {
+    let visible: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let clock = PixelMeadowClock()
     private let stars: [(CGPoint, CGFloat, Double)] = {
@@ -370,7 +400,13 @@ private struct PixelMeadowWallpaper: View {
             let hour = clock.virtualHour(at: timeline.date)
             let sky = PixelMeadowSky.at(hour)
             let t = timeline.date.timeIntervalSinceReferenceDate
-            ImageSpace(size: CGSize(width: 600, height: 1200)) {
+            ImageSpace(theme: .pixelMeadow, visible: visible) {
+                // Üst çubuğun arkası: gökyüzünün en üst rengi (gün batımında görselin üst şeridi).
+                sky.top.color.frame(width: 600, height: 360).offset(y: -358)
+                TopExtension(width: 600) {
+                    Image("TemaCayirGokyuzu").resizable().frame(width: 600, height: 600)
+                }
+                .opacity(sky.sunsetWeight)
                 Canvas { context, _ in drawSky(&context, sky: sky, time: t) }
                     .frame(width: 600, height: 600)
                 Image("TemaCayirGokyuzu").resizable().frame(width: 600, height: 600)
@@ -501,11 +537,14 @@ struct HillSkyPreset: Equatable {
 
 private struct HillCatWallpaper: View {
     let sky: ChatHillSky
+    let visible: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let preset = HillSkyPreset.preset(sky)
-        ImageSpace(size: ChatThemeSun.imageSize) {
+        ImageSpace(theme: .hillCat, visible: visible) {
+            // Üst çubuğun arkası: videonun üst rengi.
+            preset.top.color.frame(width: 736, height: 360).offset(y: -358)
             ZStack {
                 // Video yüklenene kadar (ve bulunamazsa) aynı renklerde düz geçiş.
                 LinearGradient(colors: [preset.top.color, preset.mid.color, preset.low.color, preset.horizon.color],
@@ -607,5 +646,93 @@ private struct LoopingVideoView: UIViewRepresentable {
     static func dismantleUIView(_ view: PlayerView, coordinator: Coordinator) {
         view.player.pause()
         view.player.removeAllItems()
+    }
+}
+
+// MARK: - 4 · Gökten Kediler
+
+/// Mavi gökyüzünde iki kedi süzülerek düşer: bulutlar sürekli yukarı akar (düşüş hissi), kediler yerinde
+/// sallanır, döner ve hafifçe yaklaşıp uzaklaşır. Görsel uzayı 1080 × 1920 (kaynak görselin kendisi);
+/// kedilerin yerleri ve boyları kaynaktaki gibi. Üstüne film greni.
+private struct SkyCatsWallpaper: View {
+    let visible: CGRect?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let size = CGSize(width: 1080, height: 1920)
+    /// Bulut katmanı dikeyde dikişsiz döşenir (540 × 1200 görsel, 2 kat büyütülür).
+    private static let cloudTile = CGSize(width: 1080, height: 2400)
+    private static let extra: CGFloat = 360
+
+    private struct Cat {
+        let asset: String
+        let frame: CGRect
+        let phase: Double
+        /// Uzaktaki (küçük) kedi daha az kıpırdar.
+        let depth: Double
+    }
+
+    private static let cats = [
+        Cat(asset: "TemaGoktenKediKucuk", frame: CGRect(x: 201, y: 259, width: 325, height: 372), phase: 1.7, depth: 0.6),
+        Cat(asset: "TemaGoktenKediBuyuk", frame: CGRect(x: 383, y: 571, width: 688, height: 748), phase: 0, depth: 1)
+    ]
+
+    var body: some View {
+        ImageSpace(theme: .skyCats, visible: visible) {
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
+                let t = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+                // Üst çubuğun arkasındaki şerit (`extra`) dahil tek tuval; tek seferde Metal'de çizilir.
+                ZStack(alignment: .topLeading) {
+                    LinearGradient(colors: [ThemeRGBA.rgb(64, 110, 176).color, ThemeRGBA.rgb(78, 128, 188).color,
+                                            ThemeRGBA.rgb(96, 150, 200).color],
+                                   startPoint: .top, endPoint: .bottom)
+                    // Uzaktaki bulutlar: aynalı, yavaş, silik.
+                    clouds(time: t, speed: 34, start: 900, mirrored: true)
+                        .opacity(0.55)
+                    clouds(time: t, speed: 70, start: 0, mirrored: false)
+                    ForEach(Self.cats, id: \.asset) { cat in
+                        catView(cat, time: t)
+                    }
+                    Image("TemaGoktenGren")
+                        .resizable(resizingMode: .tile)
+                        .blendMode(.overlay)
+                        .opacity(0.32)
+                }
+                .frame(width: Self.size.width, height: Self.size.height + Self.extra, alignment: .topLeading)
+                .clipped()
+                .drawingGroup()
+                .offset(y: -Self.extra)
+            }
+        }
+    }
+
+    /// Yukarı akan, döşenmiş bulut katmanı (tuvali kaplayan üç kopya).
+    private func clouds(time t: Double, speed: Double, start: Double, mirrored: Bool) -> some View {
+        let tile = Self.cloudTile
+        let shift = CGFloat((t * speed + start).truncatingRemainder(dividingBy: tile.height))
+        return ZStack(alignment: .topLeading) {
+            ForEach(-1..<2, id: \.self) { k in
+                Image("TemaGoktenBulut")
+                    .resizable()
+                    .frame(width: tile.width, height: tile.height)
+                    .scaleEffect(x: mirrored ? -1 : 1, y: 1)
+                    .offset(y: CGFloat(k) * tile.height - shift)
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height + Self.extra, alignment: .topLeading)
+    }
+
+    /// Süzülme: yavaş sallanma, hafif dönüş ve nefes alır gibi büyüyüp küçülme.
+    private func catView(_ cat: Cat, time t: Double) -> some View {
+        let p = cat.phase, d = cat.depth
+        let dx = (sin(t * 0.53 + p) * 14 + sin(t * 1.31 + p * 2) * 4) * d
+        let dy = (sin(t * 0.71 + p) * 18 + sin(t * 1.9 + p) * 5) * d
+        let angle = (sin(t * 0.47 + p) * 5 + sin(t * 1.13 + p * 3) * 1.5) * d
+        let scale = 1 + 0.025 * sin(t * 0.37 + p) * d
+        return Image(cat.asset)
+            .resizable()
+            .frame(width: cat.frame.width, height: cat.frame.height)
+            .scaleEffect(scale)
+            .rotationEffect(.degrees(angle))
+            .offset(x: cat.frame.minX + dx, y: cat.frame.minY + Self.extra + dy)
     }
 }

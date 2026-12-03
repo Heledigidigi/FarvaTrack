@@ -47,6 +47,14 @@ final class ChatAudioSession: AudioSessionControlling {
     func deactivate() {
         // Başka uygulamanın (müzik vb.) sesi kaldığı yerden devam etsin.
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        useAmbient()
+    }
+
+    /// Uygulamanın temel ses ayarı. iOS'un varsayılanı (`.soloAmbient`) uygulamada bir şey oynayınca
+    /// (sohbet temasındaki sessiz gökyüzü videosu dahil) başka uygulamadaki video ve müziği durdurur;
+    /// `.ambient` onlarla karışır. Sesli mesaj, kayıt ve arama kendi kategorisini açıp bitince buraya döner.
+    func useAmbient() {
+        try? session.setCategory(.ambient, mode: .default)
     }
 
     var isExternalOutputConnected: Bool {

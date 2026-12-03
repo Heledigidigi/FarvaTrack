@@ -196,6 +196,8 @@ struct ChatRoomContent: View {
     @State private var themeClock = Date.now
     /// Ekranda güneşin yeri (Tepedeki Kedi: baloncuk rengi güneşe uzaklığa göre).
     @State private var screenFrame: CGRect = .zero
+    /// Üst çubuğun alt kenarı (pencere koordinatında): duvar kâğıdının önemli bölgesi bunun altına yerleşir.
+    @State private var contentTop: CGFloat = 0
 
     /// Odanın teması (iki tarafta aynı). Konuşma hazır değilken tema uygulanmaz.
     private var theme: ChatThemeChoice? {
@@ -207,8 +209,14 @@ struct ChatRoomContent: View {
 
     private var sunInfo: ChatThemeSunInfo? {
         guard theme?.id == .hillCat, screenFrame.width > 0 else { return nil }
-        let sun = ChatThemeSun.sunPoint(in: screenFrame.size)
+        let sun = ChatThemeSun.sunPoint(in: screenFrame.size, visible: wallpaperVisible)
         return ChatThemeSunInfo(sun: CGPoint(x: screenFrame.minX + sun.x, y: screenFrame.minY + sun.y), screen: screenFrame.size)
+    }
+
+    /// Duvar kâğıdında çubukların arasında kalan bölge (duvar kâğıdının kendi koordinatında).
+    private var wallpaperVisible: CGRect? {
+        guard screenFrame.height > 0, contentTop > screenFrame.minY else { return nil }
+        return WallpaperFit.chatVisibleRect(screen: screenFrame.size, topInset: contentTop - screenFrame.minY)
     }
 
     var body: some View {
@@ -235,13 +243,22 @@ struct ChatRoomContent: View {
         .environment(\.chatThemeSun, sunInfo)
         .background {
             if let theme {
-                ChatThemeWallpaper(choice: theme)
-                    .ignoresSafeArea()
-                    .background(GeometryReader { proxy in
+                ZStack {
+                    ChatThemeWallpaper(choice: theme, visible: wallpaperVisible)
+                        .ignoresSafeArea()
+                        .background(GeometryReader { proxy in
+                            Color.clear
+                                .onAppear { screenFrame = proxy.frame(in: .global) }
+                                .onChange(of: proxy.frame(in: .global)) { _, frame in screenFrame = frame }
+                        }.ignoresSafeArea())
+                    // Güvenli alanda kalan çerçevenin üstü = üst çubuğun altı (klavye yalnızca altı değiştirir).
+                    GeometryReader { proxy in
                         Color.clear
-                            .onAppear { screenFrame = proxy.frame(in: .global) }
-                            .onChange(of: proxy.frame(in: .global)) { _, frame in screenFrame = frame }
-                    }.ignoresSafeArea())
+                            .onAppear { contentTop = proxy.frame(in: .global).minY }
+                            .onChange(of: proxy.frame(in: .global).minY) { _, top in contentTop = top }
+                    }
+                    .allowsHitTesting(false)
+                }
             }
         }
         .modifier(ThemeOrAppBackground(isThemed: theme != nil))

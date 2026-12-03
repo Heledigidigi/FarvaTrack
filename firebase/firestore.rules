@@ -247,7 +247,7 @@ service cloud.firestore {
         && onlyChanges(['lastMessage', 'typing', 'photos', 'presence', 'theme'])
         && (!('theme' in request.resource.data.diff(resource.data).affectedKeys())
             || (request.resource.data.theme.keys().hasOnly(['id', 'variant', 'by', 'at'])
-                && request.resource.data.theme.id in ['varsayilan', 'gokkusagi', 'cayir', 'kedi']
+                && request.resource.data.theme.id in ['varsayilan', 'gokkusagi', 'cayir', 'kedi', 'gokten']
                 && request.resource.data.theme.by == request.auth.uid
                 && request.resource.data.theme.at is timestamp
                 && (!('variant' in request.resource.data.theme)

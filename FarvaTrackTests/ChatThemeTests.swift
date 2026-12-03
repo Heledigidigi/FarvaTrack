@@ -72,6 +72,48 @@ final class ChatThemeModelTests: XCTestCase {
         XCTAssertEqual(palette.incoming(0.5).a, (palette.incomingNear.a + palette.incomingFar.a) / 2, accuracy: 0.0001)
     }
 
+    /// Her temanın önemli bölgesi (güneş, kediler…) üst çubuğun altında kalır; ekran yine tamamen dolar.
+    func testWallpaperFocusStaysBetweenBars() {
+        for (screen, top) in [(CGSize(width: 393, height: 852), 103.0), (CGSize(width: 375, height: 667), 64.0),
+                              (CGSize(width: 430, height: 932), 103.0)] {
+            let visible = WallpaperFit.chatVisibleRect(screen: screen, topInset: top)
+            for theme in ChatThemeID.allCases {
+                guard let space = theme.wallpaperSpace else { continue }
+                let fit = WallpaperFit(image: space.size, container: screen, visible: visible, focus: space.focus)
+                let focus = fit.rect(space.focus)
+                XCTAssertGreaterThanOrEqual(focus.minY, visible.minY - 0.5, "\(theme) \(screen): üst çubuğun arkasında kalmaz")
+                // Yanlar ve alt kenar boşluk bırakmaz; üstte en fazla üst çubuk kadar uzantı.
+                XCTAssertLessThanOrEqual(fit.origin.x, 0.001)
+                XCTAssertGreaterThanOrEqual(fit.origin.x + space.size.width * fit.scale, screen.width - 0.001)
+                XCTAssertGreaterThanOrEqual(fit.origin.y + space.size.height * fit.scale, screen.height - 0.001)
+                XCTAssertLessThanOrEqual(fit.origin.y, visible.minY + 0.001)
+            }
+        }
+        // Piksel Çayır: öğlen güneşi ve doğuş/batıştaki güneş görünür alanda.
+        let screen = CGSize(width: 393, height: 852)
+        let visible = WallpaperFit.chatVisibleRect(screen: screen, topInset: 103)
+        let space = ChatThemeID.pixelMeadow.wallpaperSpace!
+        let fit = WallpaperFit(image: space.size, container: screen, visible: visible, focus: space.focus)
+        for t in [0.0, 0.5, 1.0] {
+            let sun = fit.point(PixelMeadowSky.bodyPosition(t))
+            XCTAssertTrue(visible.insetBy(dx: 0, dy: -1).contains(sun), "güneş t=\(t) görünür: \(sun)")
+        }
+        // Tepedeki Kedi: sağ üstteki güneş kırpılmaz ve çubuğun altında.
+        let sun = ChatThemeSun.sunPoint(in: screen, visible: visible)
+        XCTAssertGreaterThan(sun.y, visible.minY)
+        XCTAssertLessThan(sun.x, screen.width)
+        // Görünür bölge yoksa eskisi gibi ortalanır.
+        XCTAssertEqual(WallpaperFit(image: space.size, container: screen).origin,
+                       AspectFill(image: space.size, container: screen).origin)
+    }
+
+    func testSkyCatsTheme() {
+        let choice = ChatThemeChoice(id: .skyCats, variant: nil, by: "a", at: .now)
+        XCTAssertEqual(ChatThemeLook.look(for: choice), .skyCats)
+        XCTAssertEqual(ChatThemeID(rawValue: "gokten"), .skyCats)
+        XCTAssertEqual(ChatThemeID.skyCats.thumbnailAsset, "TemaGoktenOnizleme")
+    }
+
     func testAspectFill() {
         let fill = AspectFill(image: CGSize(width: 600, height: 1200), container: CGSize(width: 300, height: 700))
         XCTAssertEqual(fill.scale, 700.0 / 1200, accuracy: 0.0001, "yüksekliği doldurur")

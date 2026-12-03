@@ -12,6 +12,7 @@ enum ChatThemeID: String, Codable, CaseIterable, Identifiable {
     case rainbow = "gokkusagi"
     case pixelMeadow = "cayir"
     case hillCat = "kedi"
+    case skyCats = "gokten"
 
     var id: Self { self }
 
@@ -21,6 +22,7 @@ enum ChatThemeID: String, Codable, CaseIterable, Identifiable {
         case .rainbow: return "Gökkuşağı Cenneti"
         case .pixelMeadow: return "Piksel Çayır"
         case .hillCat: return "Tepedeki Kedi"
+        case .skyCats: return "Gökten Kediler"
         }
     }
 
@@ -30,6 +32,7 @@ enum ChatThemeID: String, Codable, CaseIterable, Identifiable {
         case .rainbow: return "Parıltılar, güneş ışınları, süzülen tüyler"
         case .pixelMeadow: return "Güneş ve ay saate göre hareket eder"
         case .hillCat: return "Gerçekçi gökyüzü, akan bulutlar"
+        case .skyCats: return "Bulutların arasında süzülen kediler"
         }
     }
 
@@ -40,6 +43,23 @@ enum ChatThemeID: String, Codable, CaseIterable, Identifiable {
         case .rainbow: return "TemaGokkusagi"
         case .pixelMeadow: return "TemaCayirOnizleme"
         case .hillCat: return "TemaKediOnizleme"
+        case .skyCats: return "TemaGoktenOnizleme"
+        }
+    }
+
+    /// Duvar kâğıdının görsel uzayı ve ekranda mutlaka görünmesi gereken bölgesi (güneş, gökkuşağı, kediler…).
+    /// Bu bölge üst çubuk ile yazma alanının arasına yerleştirilir (bkz. `WallpaperFit`).
+    var wallpaperSpace: (size: CGSize, focus: CGRect)? {
+        switch self {
+        case .plain: return nil
+        // Güneş (338, 122) ve ışınları, gökkuşağı yayı, hamster (alt kenarı 795).
+        case .rainbow: return (CGSize(width: 676, height: 1200), CGRect(x: 90, y: 40, width: 496, height: 760))
+        // Güneş/ay yayı (`PixelMeadowSky.bodyPosition`) ve ufuktaki tepeler.
+        case .pixelMeadow: return (CGSize(width: 600, height: 1200), CGRect(x: 30, y: 30, width: 540, height: 590))
+        // Sağ üst köşedeki güneş (705, 120) ve tepe.
+        case .hillCat: return (ChatThemeSun.imageSize, CGRect(x: 380, y: 50, width: 356, height: 950))
+        // İki kedi.
+        case .skyCats: return (CGSize(width: 1080, height: 1920), CGRect(x: 190, y: 240, width: 890, height: 1090))
         }
     }
 }
@@ -185,6 +205,7 @@ struct ChatThemeLook: Equatable {
             case .rose: return .hillRose
             case .fire: return .hillFire
             }
+        case .skyCats: return .skyCats
         }
     }
 
@@ -265,6 +286,18 @@ struct ChatThemeLook: Equatable {
         incoming: .solid(.rgb(82, 38, 50, 0.72)), incomingText: ThemeRGBA(hex: "#FFF0E2"),
         sunPalette: .fire
     )
+
+    static let skyCats = ChatThemeLook(
+        colorScheme: .light,
+        chrome: .rgb(234, 243, 255, 0.74), chromeText: ThemeRGBA(hex: "#1F3557"), secondaryText: ThemeRGBA(hex: "#4F79B0"),
+        icon: ThemeRGBA(hex: "#3B78C8"),
+        separator: .color(.rgb(255, 255, 255, 0.55), width: 1),
+        dayBackground: .rgb(255, 255, 255, 0.62), dayText: ThemeRGBA(hex: "#2F5C94"),
+        field: .rgb(255, 255, 255, 0.88), fieldText: ThemeRGBA(hex: "#8FA6C4"),
+        send: .gradient([ThemeRGBA(hex: "#6FB2FF"), ThemeRGBA(hex: "#3B78C8")]), sendText: .rgb(255, 255, 255),
+        outgoing: .gradient([ThemeRGBA(hex: "#7DBBFF"), ThemeRGBA(hex: "#4A86DA")]), outgoingText: .rgb(255, 255, 255),
+        incoming: .solid(.rgb(255, 255, 255, 0.86)), incomingText: ThemeRGBA(hex: "#1F3557")
+    )
 }
 
 // MARK: - Tepedeki Kedi: güneşe uzaklığa göre baloncuk rengi
@@ -301,10 +334,10 @@ enum ChatThemeSun {
     static let imageSize = CGSize(width: 736, height: 1472)
     static let sunInImage = CGPoint(x: 705, y: 120)
 
-    /// Ekranı dolduran (aspect fill) görselde güneşin ekran konumu.
-    static func sunPoint(in size: CGSize) -> CGPoint {
-        let fill = AspectFill(image: imageSize, container: size)
-        return fill.point(sunInImage)
+    /// Duvar kâğıdıyla aynı yerleşimde (`WallpaperFit`) güneşin ekran konumu.
+    static func sunPoint(in size: CGSize, visible: CGRect? = nil) -> CGPoint {
+        WallpaperFit(image: imageSize, container: size, visible: visible, focus: ChatThemeID.hillCat.wallpaperSpace?.focus)
+            .point(sunInImage)
     }
 
     /// 0 = güneşe yakın, 1 = en uzak. Ekranın üst çeyreği hep "yakın", sol alt köşe "uzak".
@@ -324,6 +357,50 @@ struct AspectFill: Equatable {
         let scale = max(container.width / max(image.width, 1), container.height / max(image.height, 1))
         self.scale = scale
         origin = CGPoint(x: (container.width - image.width * scale) / 2, y: (container.height - image.height * scale) / 2)
+    }
+
+    func point(_ p: CGPoint) -> CGPoint { CGPoint(x: origin.x + p.x * scale, y: origin.y + p.y * scale) }
+    func rect(_ r: CGRect) -> CGRect { CGRect(origin: point(r.origin), size: CGSize(width: r.width * scale, height: r.height * scale)) }
+}
+
+/// Duvar kâğıdını ekranı dolduracak biçimde ölçekler ve önemli bölgesi (`focus`) üst çubuk ile yazma alanı
+/// arasında (`visible`) kalacak biçimde kaydırır. Görsel aşağı kayarsa üstte açılan boşluk en fazla üst çubuk
+/// kadardır; temalar o boşluğu gökyüzünün devamıyla doldurur. Bölge sığmıyorsa üst kenarı önceliklidir.
+struct WallpaperFit: Equatable {
+    let scale: CGFloat
+    let origin: CGPoint
+
+    /// Yazma alanı + ana ekran çizgisi (klavyeden bağımsız; zemin klavye açılınca kıpırdamasın).
+    static let composerHeight: CGFloat = 92
+
+    /// Ekranın (duvar kâğıdının) içinde çubukların arasında kalan görünür bölge.
+    static func chatVisibleRect(screen: CGSize, topInset: CGFloat) -> CGRect {
+        let top = min(max(0, topInset), screen.height)
+        return CGRect(x: 0, y: top, width: screen.width, height: max(0, screen.height - top - composerHeight))
+    }
+
+    init(image: CGSize, container: CGSize, visible: CGRect? = nil, focus: CGRect? = nil) {
+        let fill = AspectFill(image: image, container: container)
+        scale = fill.scale
+        guard let visible, let focus, visible.height > 0 else {
+            origin = fill.origin
+            return
+        }
+        let s = fill.scale
+        let x = Self.offset(natural: fill.origin.x, allowed: (container.width - image.width * s, 0),
+                            focusStart: focus.minX * s, focusEnd: focus.maxX * s, visible: (visible.minX, visible.maxX))
+        let y = Self.offset(natural: fill.origin.y, allowed: (container.height - image.height * s, max(0, visible.minY)),
+                            focusStart: focus.minY * s, focusEnd: focus.maxY * s, visible: (visible.minY, visible.maxY))
+        origin = CGPoint(x: x, y: y)
+    }
+
+    /// Tek eksende kaydırma: odak görünür aralıktaysa doğal (ortalanmış) konuma en yakın değer, sığmıyorsa başı görünür.
+    private static func offset(natural: CGFloat, allowed: (CGFloat, CGFloat), focusStart: CGFloat, focusEnd: CGFloat,
+                               visible: (CGFloat, CGFloat)) -> CGFloat {
+        let low = visible.0 - focusStart   // odak başı görünür alanın başından önce olmasın
+        let high = visible.1 - focusEnd    // odak sonu görünür alanın sonunu geçmesin
+        let wanted = low <= high ? min(max(natural, low), high) : low
+        return min(max(wanted, allowed.0), allowed.1)
     }
 
     func point(_ p: CGPoint) -> CGPoint { CGPoint(x: origin.x + p.x * scale, y: origin.y + p.y * scale) }
@@ -449,8 +526,9 @@ struct PixelMeadowSky: Equatable {
     }
 
     /// Güneş (gündüz) ya da ay (gece) yayı: 0 doğuş (sağ) … 1 batış (sol). Görsel uzayında (600 × 1200).
+    /// Yanlardan 70 px içeride: dar ekranlarda kırpılan kenarlarda kalmaz.
     static func bodyPosition(_ t: Double) -> CGPoint {
-        CGPoint(x: 560 - 520 * t, y: 505 - sin(.pi * t) * 420)
+        CGPoint(x: 530 - 460 * t, y: 505 - sin(.pi * t) * 420)
     }
 
     static func sunProgress(_ h: Double) -> Double? {
