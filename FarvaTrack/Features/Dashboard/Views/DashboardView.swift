@@ -49,6 +49,9 @@ struct DashboardView: View {
                 .mask(KenarErimesiMaskesi(ust: geo.safeAreaInsets.top, alt: geo.safeAreaInsets.bottom))
                 .ignoresSafeArea(edges: .vertical)
             }
+            // Nadiren sekme çubuğunun kenarından ya da sağ kenardan bakan tavşan (sürpriz).
+            // Katmanın alt kenarı sekme çubuğunun üst çizgisidir.
+            .overlay { OzetTavsani() }
             .ftScreenBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: AppRoute.self) { route in
@@ -297,7 +300,10 @@ struct DashboardView: View {
                     .foregroundStyle(Color.ftText)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                NavigationLink(value: AppRoute.statistics) {
+                // İstatistik yerine adım grafiği + herbaryum
+                NavigationLink {
+                    AdimHerbaryumView()
+                } label: {
                     Text("Tümü")
                         .font(.system(size: 13))
                         .foregroundStyle(OzetRenk.tumu)
