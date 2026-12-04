@@ -116,9 +116,12 @@ private struct UykuIcerigi: View {
             VStack(spacing: 0) {
                 Button { duzenle(UykuDuzenleme(gun: secili)) } label: {
                     UykuAyi(oran: oran)
+                        // Hedef tutunca ayın tepesinde yatan kedi; üstte başına ve "z"lerine yer açılır.
+                        .overlay(alignment: .topLeading) { AyKedisi(gorunur: oran >= 1) }
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 8)
+                .padding(.top, oran >= 1 ? 62 : 8)
+                .animation(.smooth(duration: 0.5), value: oran >= 1)
                 .accessibilityLabel("\(gunAdi(secili)) uykularını düzenle")
 
                 sureBasligi(toplam)

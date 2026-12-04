@@ -153,6 +153,8 @@ private struct NutritionDayContent<Baslik: View>: View {
     let onAdd: (MealType) -> Void
     let onEdit: (MealEntry) -> Void
     let baslik: Baslik
+    /// Gösterilen gün (gün başı); tabak tavşanının "o gün gönderildi" kaydı buna göre.
+    let gun: Date
 
     init(
         ownerID: String,
@@ -172,6 +174,7 @@ private struct NutritionDayContent<Baslik: View>: View {
         self.onAdd = onAdd
         self.onEdit = onEdit
         self.baslik = baslik()
+        self.gun = start
     }
 
     /// Beslenme (klasik tasarım, 2026-12-03): süslü tabakta kalori ve öğün yayları, altında üç makro halkası,
@@ -189,6 +192,11 @@ private struct NutritionDayContent<Baslik: View>: View {
                     hedef: viewModel.calorieGoal,
                     ogunler: MealType.allCases.map { tur in (tur, entries.filter { $0.mealType == tur }.reduce(0) { $0 + $1.calories }) }
                 )
+                // Kalori hedefin %130'unu geçince tabağa düşen tavşan (dokununca gider).
+                .overlay {
+                    TabakTavsani(kalori: totals.calories, hedef: viewModel.calorieGoal, gun: gun)
+                }
+                .zIndex(1)
                 GumusTakim(bicak: true, boy: 176)
             }
             .frame(maxWidth: .infinity)
