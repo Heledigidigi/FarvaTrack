@@ -9,7 +9,7 @@ import SwiftUI
 /// - Gökkuşağı Cenneti: pastel pembe-lila gök, avatarın arkasında ışıltılı yay, uçlarında bulutlar, parlayan pırıltılar.
 /// - Piksel Çayır: gök geçişi, kare avatar ve köşelerinde piksel çiçekler, gündüz güneş ve kelebekler / gece ay, yıldız ve
 ///   ateş böcekleri; düğmelerin altında piksel çimen şeridi, üstünden ara sıra bir kedi geçer.
-/// - Tepedeki Kedi: yalnız gün batımı geçişi, avatarın arkasında alçak güneş ışığı, ince yumuşak halka.
+/// - Tepedeki Kedi: yalnız gün batımı geçişi ve ince yumuşak halka (avatar çevresinde ışık yok).
 /// - Gökten Kediler: açık mavi geçiş, belli belirsiz bulutlar, ince yumuşak halka.
 /// Varsayılan temada ekran olduğu gibi kalır (klasik).
 enum ProfilTemasi: Equatable {
@@ -286,7 +286,6 @@ struct ProfilTemaSusleri: View {
                 switch (tema, on) {
                 case (.gokkusagi, false): gokkusagi(t)
                 case (.cayir(let gece), true): cayir(gece: gece, t: t)
-                case (.tepe(let gok), false): gunes(gok)
                 default: EmptyView()
                 }
             }
@@ -362,18 +361,6 @@ struct ProfilTemaSusleri: View {
                                               CGPoint(x: 352, y: 306), CGPoint(x: 292, y: 280)]
     private static let kelebekler: [(x: CGFloat, y: CGFloat, renk: Color)] = [(69, 122, Color(hex: "#F29BC2")),
                                                                             (323, 152, Color(hex: "#8FB8F0"))]
-
-    // Tepedeki Kedi: avatarın arkasında alçak güneş ışığı.
-    private func gunes(_ gok: ChatHillSky) -> some View {
-        let renk: Color = switch gok {
-        case .golden: ThemeRGBA.rgb(255, 214, 150, 0.95).color
-        case .rose: ThemeRGBA.rgb(250, 178, 200, 0.7).color
-        case .fire: ThemeRGBA.rgb(255, 176, 100, 0.7).color
-        }
-        return RadialGradient(colors: [renk, renk.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: 100)
-            .frame(width: 200, height: 200)
-            .position(ProfilTemasi.susAvatarMerkezi)
-    }
 }
 
 /// Altı pastel bantlı yarım yay (dıştan içe pembe → lila).
