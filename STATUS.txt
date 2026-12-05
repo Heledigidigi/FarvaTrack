@@ -1,0 +1,9 @@
+branch: kisi-ekrani-duzeltmeler
+commit: c102c4114f591386aa82f152e1d8d629adcd7502
+run: https://github.com/Heledigidigi/FarvaTrack/actions/runs/47520211439
+build: cancelled
+test: skipped
+worker-test: success
+main: birlestirilmedi (main dali, deneme/ dali ya da kirmizi)
+main'in gerisinde: ? commit
+time: 2026-12-05 12:38:21 UTC
