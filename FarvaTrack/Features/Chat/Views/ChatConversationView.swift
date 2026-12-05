@@ -91,6 +91,7 @@ struct ChatConversationView: View {
                     ForEach(Array(viewModel.messages.enumerated()), id: \.element.id) { index, item in
                         if showsDayHeader(at: index) {
                             ChatDayHeader(date: item.message.createdAt)
+                                .transition(.identity)
                         }
                         bubble(for: item, proxy: proxy)
                             .background(
@@ -127,6 +128,9 @@ struct ChatConversationView: View {
                                 }
                             }
                             .id(item.id)
+                            // Klavye/panel açılıp kapanırken görünen alan animasyonla değişir; tembel liste o sırada
+                            // ekrana giren/çıkan satırları varsayılan geçişle soldurup yakıyordu (mesajlar yanıp sönüyordu).
+                            .transition(.identity)
                     }
 
                     if viewModel.isPartnerTyping {

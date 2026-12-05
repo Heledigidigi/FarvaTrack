@@ -345,7 +345,7 @@ struct ProfilTemaSusleri: View {
             .frame(width: 4, height: 4)
             .shadow(color: Color(hex: "#DCF58C").opacity(0.7), radius: 4)
             .opacity(Double(0.25 + 0.75 * u))
-            .position(x: p.x + 3 * u, y: p.y - 6 * u)
+            .position(x: (p.x + 3 * u).rounded(), y: (p.y - 6 * u).rounded())
     }
 
     private func kelebek(_ i: Int, t: Double) -> some View {
@@ -354,7 +354,8 @@ struct ProfilTemaSusleri: View {
         let kapali: Bool = Int((t + d * 0.8) / 0.8) % 2 == 0
         let x: CGFloat = k.x + 4 * CGFloat(sin(t / 2.3 + d))
         let y: CGFloat = k.y + 3 * CGFloat(sin(t / 1.7 + d * 2))
-        return PikselKelebek(renk: k.renk, kapali: kapali).position(x: x, y: y)
+        // Tam noktaya oturur: piksel kareler bulanıklaşmaz.
+        return PikselKelebek(renk: k.renk, kapali: kapali).position(x: x.rounded(), y: y.rounded())
     }
 
     private static let bocekler: [CGPoint] = [CGPoint(x: 70, y: 244), CGPoint(x: 322, y: 230), CGPoint(x: 44, y: 294),

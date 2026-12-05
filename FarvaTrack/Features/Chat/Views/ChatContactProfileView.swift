@@ -192,6 +192,9 @@ struct ChatContactProfileView: View {
         // Temanın küçük izleri: yay ve güneş avatarın arkasında, çiçekler ve kelebekler önünde.
         .background(alignment: .top) { susler(on: false) }
         .overlay(alignment: .top) { susler(on: true) }
+        // Genişlik çift sayıya yuvarlanır, sola yaslanır: ortalanan avatar, çiçekler ve çerçeveler yarım noktaya
+        // düşmez (ör. 393 pt'lik ekranda 140,5 pt). Yarım noktada piksel çizimler bulanıklaşıyordu.
+        .containerRelativeFrame(.horizontal, alignment: .leading) { genislik, _ in (genislik / 2).rounded(.down) * 2 }
     }
 
     @ViewBuilder
