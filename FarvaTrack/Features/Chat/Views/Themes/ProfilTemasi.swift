@@ -290,18 +290,21 @@ struct ProfilTemaSusleri: View {
         GokkusagiYayi().blur(radius: 0.8).opacity(0.92)
         GokkusagiBulutu().frame(width: 86, height: 50).position(x: 76, y: 160)
         GokkusagiBulutu().frame(width: 86, height: 50).scaleEffect(x: -1).position(x: 314, y: 160)
-        ForEach(Array(Self.piriltilar.enumerated()), id: \.offset) { i, p in
-            let u = (1 - cos(2 * .pi * (t / 3.2 + p.gecikme))) / 2
-            Pirilti()
-                .fill(Color(hex: "#FFF6D8"))
-                .frame(width: p.r * 2, height: p.r * 2)
-                .shadow(color: Color(hex: "#F08CBE").opacity(0.95), radius: 2)
-                .shadow(color: Color(hex: "#FFC878").opacity(0.6), radius: 5)
-                .scaleEffect(0.7 + 0.3 * u)
-                .opacity(0.35 + 0.65 * u)
-                .position(x: p.x, y: p.y)
-                .id(i)
-        }
+        ForEach(0..<Self.piriltilar.count, id: \.self) { i in pirilti(i, t: t) }
+    }
+
+    private func pirilti(_ i: Int, t: Double) -> some View {
+        let p = Self.piriltilar[i]
+        let u: Double = (1 - cos(2 * Double.pi * (t / 3.2 + p.gecikme))) / 2
+        let olcek: CGFloat = CGFloat(0.7 + 0.3 * u)
+        return Pirilti()
+            .fill(Color(hex: "#FFF6D8"))
+            .frame(width: p.r * 2, height: p.r * 2)
+            .shadow(color: Color(hex: "#F08CBE").opacity(0.95), radius: 2)
+            .shadow(color: Color(hex: "#FFC878").opacity(0.6), radius: 5)
+            .scaleEffect(olcek)
+            .opacity(0.35 + 0.65 * u)
+            .position(x: p.x, y: p.y)
     }
 
     private static let piriltilar: [(x: CGFloat, y: CGFloat, r: CGFloat, gecikme: Double)] = [
@@ -315,22 +318,31 @@ struct ProfilTemaSusleri: View {
             .frame(width: ProfilTemasi.susAlani.width, height: ProfilTemasi.susAlani.height)
             .zIndex(2)
         if gece {
-            ForEach(Array(Self.bocekler.enumerated()), id: \.offset) { i, p in
-                let u = (1 - cos(2 * .pi * (t / 3.4 + Double(i) * 0.26))) / 2
-                Rectangle()
-                    .fill(Color(hex: "#E8F59A"))
-                    .frame(width: 4, height: 4)
-                    .shadow(color: Color(hex: "#DCF58C").opacity(0.7), radius: 4)
-                    .opacity(0.25 + 0.75 * u)
-                    .position(x: p.x + 3 * u, y: p.y - 6 * u)
-            }
+            ForEach(0..<Self.bocekler.count, id: \.self) { i in atesBocegi(i, t: t) }
         } else {
-            ForEach(Array(Self.kelebekler.enumerated()), id: \.offset) { i, k in
-                let kanat = Int((t + Double(i) * 0.8) / 0.8) % 2 == 0
-                PikselKelebek(renk: k.renk, kapali: kanat)
-                    .position(x: k.x + 4 * sin(t / 2.3 + Double(i)), y: k.y + 3 * sin(t / 1.7 + Double(i) * 2))
-            }
+            ForEach(0..<Self.kelebekler.count, id: \.self) { i in kelebek(i, t: t) }
         }
+    }
+
+    private func atesBocegi(_ i: Int, t: Double) -> some View {
+        let p: CGPoint = Self.bocekler[i]
+        let faz: Double = t / 3.4 + Double(i) * 0.26
+        let u: CGFloat = CGFloat((1 - cos(2 * Double.pi * faz)) / 2)
+        return Rectangle()
+            .fill(Color(hex: "#E8F59A"))
+            .frame(width: 4, height: 4)
+            .shadow(color: Color(hex: "#DCF58C").opacity(0.7), radius: 4)
+            .opacity(Double(0.25 + 0.75 * u))
+            .position(x: p.x + 3 * u, y: p.y - 6 * u)
+    }
+
+    private func kelebek(_ i: Int, t: Double) -> some View {
+        let k = Self.kelebekler[i]
+        let d: Double = Double(i)
+        let kapali: Bool = Int((t + d * 0.8) / 0.8) % 2 == 0
+        let x: CGFloat = k.x + 4 * CGFloat(sin(t / 2.3 + d))
+        let y: CGFloat = k.y + 3 * CGFloat(sin(t / 1.7 + d * 2))
+        return PikselKelebek(renk: k.renk, kapali: kapali).position(x: x, y: y)
     }
 
     private static let bocekler: [CGPoint] = [CGPoint(x: 70, y: 244), CGPoint(x: 322, y: 230), CGPoint(x: 44, y: 294),
