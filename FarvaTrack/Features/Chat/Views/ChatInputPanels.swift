@@ -56,8 +56,25 @@ enum ChatPanelLayout {
             .first?.bounds.height
     }
 
-    /// Klavyenin kendi hareketine çok yakın yay (UIKit klavye eğrisi).
-    static let keyboardAnimation = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500, initialVelocity: 0)
+    /// Klavyenin ve panelin hareketi SwiftUI animasyonuyla verilmez, her karede gerçek değer yazılır.
+    /// Animasyonla verilince tembel mesaj listesi hangi satırları çizeceğine son kareye göre karar veriyor,
+    /// geçiş sırasında ekranda olması gereken mesajlar bir an kaybolup geri geliyordu.
+    /// Klavyenin canlı konumu okunamazsa yedek eğri (klavyenin yumuşak duruşuna yakın).
+    static func keyboardProgress(_ t: Double) -> Double {
+        let x = min(max(t, 0), 1)
+        return 1 - pow(1 - x, 3)
+    }
+
+    static func interpolate(from: CGFloat, to: CGFloat, progress: Double) -> CGFloat {
+        from + (to - from) * CGFloat(min(max(progress, 0), 1))
+    }
+
+    /// Panel kapanırken ne kadarı görünür kalır (`nil`: tamamı).
+    static func closingPanelHeight(from height: CGFloat, progress: Double) -> CGFloat {
+        interpolate(from: height, to: 0, progress: keyboardProgress(progress))
+    }
+
+    static let panelCloseDuration: Double = 0.3
 
     /// Galeri büyütülürken panel yüksekliği; parmak bırakılınca nereye oturacağı.
     enum GallerySnap: Equatable { case collapsed, expanded, closed }
@@ -125,15 +142,59 @@ final class ChatKeyboardObserver {
     }
 }
 
+// MARK: - Kare kare değer
+
+/// Ekranın her karesinde bir kez çağrılır (CADisplayLink); `progress` 0…1.
+@MainActor
+final class ChatFrameDriver: NSObject {
+    private var link: CADisplayLink?
+    private var startTime: CFTimeInterval?
+    private var duration: CFTimeInterval = 0.3
+    private var onFrame: ((Double) -> Void)?
+    private var onEnd: (() -> Void)?
+
+    var isRunning: Bool { link != nil }
+
+    func run(duration: Double, onFrame: @escaping (Double) -> Void, onEnd: (() -> Void)? = nil) {
+        stop()
+        self.duration = max(duration, 0.01)
+        self.onFrame = onFrame
+        self.onEnd = onEnd
+        startTime = nil
+        let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        onFrame = nil
+        onEnd = nil
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        let start = startTime ?? link.timestamp
+        startTime = start
+        let progress = min(1, (link.targetTimestamp - start) / duration)
+        onFrame?(progress)
+        guard progress >= 1, self.link === link else { return }
+        let end = onEnd
+        stop()
+        end?()
+    }
+}
+
 // MARK: - Klavyenin gerçek konumu
 
-/// Klavyenin ekranın altından yüksekliğini bildirir.
-/// - Açılma/kapanma: sistemin klavye bildirimlerinden (son konum + animasyonlu olduğu bilgisi).
-/// - Parmakla aşağı çekip kapatma: ana görünüm denetleyicisinin `keyboardLayoutGuide`'ına bağlı görünmez bir
-///   ölçer her karede bildirir (yalnızca animasyonsuz değişimler alınır; animasyonluları bildirimler verir).
+/// Klavyenin ekranın altından yüksekliğini her karede bildirir (SwiftUI animasyonu gerekmez).
+/// - Açılma/kapanma: bildirim gelince klavyenin `keyboardLayoutGuide`'a bağlı görünmez ölçerinin canlı (animasyondaki)
+///   yüksekliği her karede okunur; okunamazsa bildirimdeki süre ve yedek eğriyle hesaplanır.
+/// - Parmakla aşağı çekip kapatma: ölçer her karede animasyonsuz yerleşir, doğrudan bildirilir.
 struct ChatKeyboardTracker: UIViewRepresentable {
-    /// `overlap`: klavyenin ekranın altından yüksekliği; `animated`: sistem animasyonuyla mı; `homeInset`: ev çubuğu.
-    let onChange: (_ overlap: CGFloat, _ animated: Bool, _ homeInset: CGFloat) -> Void
+    /// `overlap`: klavyenin şu anki yüksekliği; `target`: hareketin varacağı yükseklik; `homeInset`: ev çubuğu.
+    let onChange: (_ overlap: CGFloat, _ target: CGFloat, _ homeInset: CGFloat) -> Void
 
     func makeUIView(context: Context) -> AnchorView {
         let view = AnchorView()
@@ -151,11 +212,14 @@ struct ChatKeyboardTracker: UIViewRepresentable {
     }
 
     final class AnchorView: UIView {
-        var onChange: ((CGFloat, Bool, CGFloat) -> Void)?
+        var onChange: ((CGFloat, CGFloat, CGFloat) -> Void)?
         private var probe: ProbeView?
         private var tokens: [NSObjectProtocol] = []
         /// Bildirimlere göre klavye açık mı (ölçer yalnızca açıkken dinlenir).
         private var keyboardShown = false
+        private let driver = ChatFrameDriver()
+        /// Son bildirilen yükseklik (yedek eğrinin başlangıcı).
+        private var reported: CGFloat = 0
 
         private var homeInset: CGFloat { window?.safeAreaInsets.bottom ?? 0 }
 
@@ -170,7 +234,8 @@ struct ChatKeyboardTracker: UIViewRepresentable {
             let inset = homeInset
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.keyboardShown else { return }
-                self.onChange?(0, false, inset)
+                self.reported = 0
+                self.onChange?(0, 0, inset)
             }
         }
 
@@ -193,7 +258,44 @@ struct ChatKeyboardTracker: UIViewRepresentable {
                 overlap = max(0, window.bounds.maxY - frame.minY)
             }
             keyboardShown = overlap > 1
-            onChange?(overlap, duration > 0, homeInset)
+            guard duration > 0 else {
+                driver.stop()
+                report(overlap, target: overlap)
+                return
+            }
+            follow(to: overlap, duration: duration)
+        }
+
+        /// Klavye hareket ederken her karede gerçek yüksekliği bildirir; hareket bitince son değeri.
+        private func follow(to target: CGFloat, duration: Double) {
+            let start = reported
+            var sawLive = false
+            // Gerçek yay bildirilen süreden uzun sürer: canlı değer okunabildiği sürece izlenir (en çok 3 katı).
+            driver.run(duration: duration * 3, onFrame: { [weak self] progress in
+                guard let self else { return }
+                if let layer = self.probe?.layer, layer.animationKeys()?.isEmpty == false,
+                   let live = layer.presentation()?.bounds.height {
+                    sawLive = true
+                    self.report(live, target: target)
+                    return
+                }
+                let fallback = min(1, progress * 3)
+                if sawLive || fallback >= 1 {
+                    self.driver.stop()
+                    self.report(target, target: target)
+                } else {
+                    let value = ChatPanelLayout.interpolate(from: start, to: target,
+                                                            progress: ChatPanelLayout.keyboardProgress(fallback))
+                    self.report(value, target: target)
+                }
+            }, onEnd: { [weak self] in
+                self?.report(target, target: target)
+            })
+        }
+
+        private func report(_ value: CGFloat, target: CGFloat) {
+            reported = value
+            onChange?(value, target, homeInset)
         }
 
         private func attachProbe(in window: UIWindow) {
@@ -215,12 +317,14 @@ struct ChatKeyboardTracker: UIViewRepresentable {
             probe.onLayout = { [weak self] height, animated in
                 // Parmakla kapatma: animasyonsuz, kare kare.
                 guard let self, self.keyboardShown, !animated else { return }
-                self.onChange?(height, false, self.homeInset)
+                self.driver.stop()
+                self.report(height, target: height)
             }
             self.probe = probe
         }
 
         func detach() {
+            driver.stop()
             probe?.removeFromSuperview()
             probe = nil
             for token in tokens { NotificationCenter.default.removeObserver(token) }

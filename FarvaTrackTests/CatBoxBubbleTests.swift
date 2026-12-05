@@ -110,4 +110,19 @@ final class ChatPanelLayoutGapTests: XCTestCase {
         XCTAssertEqual(ChatPanelLayout.visibleLift(20, bottomGap: 34), 0)
         XCTAssertEqual(ChatPanelLayout.visibleLift(336, bottomGap: -5), 336)
     }
+
+    func testFrameByFrameKeyboardAndPanelCurve() {
+        XCTAssertEqual(ChatPanelLayout.keyboardProgress(0), 0)
+        XCTAssertEqual(ChatPanelLayout.keyboardProgress(1), 1)
+        XCTAssertEqual(ChatPanelLayout.keyboardProgress(2), 1, "süre aşılınca sona sabitlenir")
+        XCTAssertGreaterThan(ChatPanelLayout.keyboardProgress(0.5), 0.5, "başta hızlı, sonda yavaş")
+        XCTAssertEqual(ChatPanelLayout.interpolate(from: 0, to: 336, progress: 0.5), 168)
+        XCTAssertEqual(ChatPanelLayout.interpolate(from: 336, to: 0, progress: 3), 0)
+        XCTAssertEqual(ChatPanelLayout.closingPanelHeight(from: 300, progress: 0), 300)
+        XCTAssertEqual(ChatPanelLayout.closingPanelHeight(from: 300, progress: 1), 0)
+        // Kapanırken yazma alanı ev çubuğunun altına inmez.
+        let lift = ChatPanelLayout.lift(panel: .stickers, keyboardHeight: ChatPanelLayout.closingPanelHeight(from: 300, progress: 1),
+                                        keyboardOverlap: 0, homeInset: 34)
+        XCTAssertEqual(lift, 34)
+    }
 }

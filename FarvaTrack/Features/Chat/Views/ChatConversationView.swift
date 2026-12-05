@@ -25,6 +25,13 @@ struct ChatConversationView: View {
     @State private var bottomGap: CGFloat = 0
     /// Klavyenin o anki yüksekliği (ekranın altından; parmakla kapatırken de her karede güncellenir).
     @State private var keyboardOverlap: CGFloat = 0
+    /// Klavyenin varacağı yükseklik (açılmaya başladığını anlamak için).
+    @State private var keyboardTarget: CGFloat = 0
+    /// Klavye açılırken son mesajlar her karede yazma alanının üstünde tutulur.
+    @State private var pinsBottomWithKeyboard = false
+    /// Panel kapanırken görünen yüksekliği (kare kare azalır); `nil`: panel tam açık.
+    @State private var closingPanelHeight: CGFloat?
+    @State private var panelDriver = ChatFrameDriver()
     /// Kaydırarak yanıtlama: hangi mesaj ve ne kadar çekildi.
     @State private var swipeReply: (id: String, offset: CGFloat)?
     /// Sola kaydırınca saatler (Instagram gibi).
@@ -68,7 +75,8 @@ struct ChatConversationView: View {
     private var lift: CGFloat {
         ChatPanelLayout.visibleLift(
             ChatPanelLayout.lift(panel: placementDraft == nil && !viewModel.isFinding ? panel : .none,
-                                 keyboardHeight: panelHeight, keyboardOverlap: keyboardOverlap, homeInset: homeInset),
+                                 keyboardHeight: closingPanelHeight ?? panelHeight,
+                                 keyboardOverlap: keyboardOverlap, homeInset: homeInset),
             bottomGap: bottomGap)
     }
 
@@ -252,7 +260,10 @@ struct ChatConversationView: View {
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
             }
             .onChange(of: scrollToBottomRequest) { _, _ in
-                withAnimation(ChatPanelLayout.keyboardAnimation) { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
+                // Klavye/panel kare kare ilerlerken her karede çağrılır: animasyonsuz.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
             }
             // Profil sayfasındaki aramadan / medyadan seçilen mesaja git (profil kapanınca).
             .onChange(of: viewModel.pendingJumpMessageID) { _, id in
@@ -329,24 +340,27 @@ struct ChatConversationView: View {
                 panelView(bottomInset: homeInset, fullHeight: fullHeight, topInset: topInset)
                     // Görünüm pencerenin altına kadar uzanmıyorsa (gizli sekme çubuğu payı) panel o kadar aşağı
                     // kaydırılır; böylece panelin üstü tam yazma alanının altına oturur, yazma alanını örtmez.
-                    .offset(y: bottomGap)
-                    .transition(.move(edge: .bottom))
+                    // Kapanırken kare kare aşağı iner.
+                    .offset(y: bottomGap + panelHeight - (closingPanelHeight ?? panelHeight))
+                    .transition(.identity)
             }
         }
         .background(
-            ChatKeyboardTracker { overlap, animated, home in
-                let wasHidden = keyboardOverlap < 100
-                if abs(homeInset - home) > 0.5 { homeInset = home }
-                if animated {
-                    withAnimation(ChatPanelLayout.keyboardAnimation) { keyboardOverlap = overlap }
-                } else {
-                    var transaction = Transaction()
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) { keyboardOverlap = overlap }
+            ChatKeyboardTracker { overlap, target, home in
+                // Her karede gerçek değer, animasyonsuz (bkz. `ChatPanelLayout.keyboardProgress`).
+                let opening = keyboardTarget < 100 && target >= 100
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    if abs(homeInset - home) > 0.5 { homeInset = home }
+                    keyboardTarget = target
+                    keyboardOverlap = overlap
                 }
-                if wasHidden, overlap >= 100, panel == .none, isNearBottom {
-                    // Klavye açılırken son mesajlar klavyenin altında kalmasın.
-                    withAnimation(ChatPanelLayout.keyboardAnimation) { scrollToBottomRequest += 1 }
+                // Klavye açılırken son mesajlar klavyenin altında kalmasın.
+                if opening { pinsBottomWithKeyboard = panel == .none && isNearBottom }
+                if pinsBottomWithKeyboard {
+                    scrollToBottomRequest += 1
+                    if abs(overlap - target) < 0.5 || target < 100 { pinsBottomWithKeyboard = false }
                 }
             }
         )
@@ -790,24 +804,42 @@ struct ChatConversationView: View {
             return
         }
         // Klavye açıkken panele geçiş: panel klavyenin o anki yüksekliğini alır.
+        let keyboardWasHidden = panel == .none && keyboardOverlap < 100
         if panel == .none {
             capturedPanelHeight = ChatPanelLayout.capture(keyboardOverlap: keyboardOverlap)
         }
+        let nearBottom = isNearBottom
         setPanel(target)
         galleryExpanded = false
         composerFocused = false
+        // Klavye kapalıyken panel açılınca son mesajlar panelin altında kalmasın.
+        if keyboardWasHidden, nearBottom { scrollToBottomRequest += 1 }
     }
 
     private func setPanel(_ value: ChatInputPanel) {
+        panelDriver.stop()
         var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) { panel = value }
+        withTransaction(transaction) {
+            closingPanelHeight = nil
+            panel = value
+        }
     }
 
+    /// Panel ve yazma alanı birlikte, kare kare aşağı iner (SwiftUI animasyonu yok; liste her karede doğru çizilir).
     private func closePanel() {
         galleryExpanded = false
-        // Klavyenin inişiyle aynı yay: panel ve yazma alanı birlikte süzülür.
-        withAnimation(ChatPanelLayout.keyboardAnimation) { panel = .none }
+        guard panel != .none, !panelDriver.isRunning else { return }
+        let height = panelHeight
+        panelDriver.run(duration: ChatPanelLayout.panelCloseDuration, onFrame: { progress in
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                closingPanelHeight = ChatPanelLayout.closingPanelHeight(from: height, progress: progress)
+            }
+        }, onEnd: {
+            setPanel(.none)
+        })
     }
 
     private func replyOffset(for id: String) -> CGFloat {
