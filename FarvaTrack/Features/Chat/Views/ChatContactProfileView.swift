@@ -16,8 +16,14 @@ struct ChatContactProfileView: View {
     @State private var media: [ChatMessageItem] = []
     @State private var links: [ChatSharedLink] = []
     @State private var viewerItem: ChatMessageItem?
+    @State private var temaSaati = Date.now
 
     private var isPartner: Bool { viewModel.kind == .partner }
+    /// Sohbetin teması; varsayılan temada nil (ekran klasik kalır). Bkz. `ProfilTemasi`.
+    private var tema: ProfilTemasi? { ProfilTemasi.secim(viewModel.theme, date: temaSaati) }
+    private var metin: Color { tema?.metin ?? Color.ftText }
+    private var ikincil: Color { tema?.ikincil ?? Color.ftTextSecondary }
+    private var satirZemini: Color { tema?.blok ?? Color.ftCard }
 
     var body: some View {
         List {
@@ -33,9 +39,10 @@ struct ChatContactProfileView: View {
                         Label("Medya ve bağlantılar", systemImage: "photo.on.rectangle")
                         Spacer()
                         Text("\(media.count + links.count)")
-                            .foregroundStyle(Color.ftTextSecondary)
+                            .foregroundStyle(ikincil)
                     }
                 }
+                .foregroundStyle(metin)
                 if !media.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -51,9 +58,9 @@ struct ChatContactProfileView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 }
             }
-            .listRowBackground(Color.ftCard)
+            .listRowBackground(satirZemini)
 
-            Section("Görünüm") {
+            Section {
                 Button {
                     showBubbles = true
                 } label: {
@@ -61,13 +68,13 @@ struct ChatContactProfileView: View {
                         Label("Sohbet baloncuğu", systemImage: "paintpalette")
                         Spacer()
                         Text(bubbleStore.selectedStyle?.name ?? "Varsayılan")
-                            .foregroundStyle(Color.ftTextSecondary)
+                            .foregroundStyle(ikincil)
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.ftTextSecondary)
+                            .foregroundStyle(ikincil)
                     }
                 }
-                .foregroundStyle(Color.ftText)
+                .foregroundStyle(metin)
                 .accessibilityHint("Mesaj baloncuğunun görünümünü değiştir ya da kendi baloncuğunu tasarla")
 
                 NavigationLink {
@@ -77,29 +84,37 @@ struct ChatContactProfileView: View {
                         Label("Sohbet teması", systemImage: "photo.artframe")
                         Spacer()
                         Text(viewModel.theme?.id.title ?? ChatThemeID.plain.title)
-                            .foregroundStyle(Color.ftTextSecondary)
+                            .foregroundStyle(ikincil)
                     }
                 }
-                .foregroundStyle(Color.ftText)
+                .foregroundStyle(metin)
                 .accessibilityHint("Bu sohbetin duvar kâğıdını, çubuklarını ve varsayılan baloncuğunu değiştirir; iki tarafta da görünür")
+            } header: {
+                Text("Görünüm").foregroundStyle(tema == nil ? Color.secondary : ikincil)
             }
-            .listRowBackground(Color.ftCard)
+            .listRowBackground(satirZemini)
         }
         .scrollContentBackground(.hidden)
-        .ftScreenBackground()
+        .profilZemini(tema)
         .navigationTitle(isPartner ? "Kişi bilgisi" : "Notlarım")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(item: $viewerItem) { item in
             ChatMediaViewer(item: item, viewModel: viewModel)
         }
-        .onAppear(perform: reload)
+        .onAppear {
+            temaSaati = .now
+            reload()
+        }
         .onChange(of: viewModel.messages.count) { _, _ in reload() }
     }
 
     private var header: some View {
         VStack(spacing: 12) {
-            if isPartner || viewModel.partnerPhotoURL != nil {
+            if let tema, isPartner || viewModel.partnerPhotoURL != nil {
+                ProfilTemaAvatari(tema: tema, name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL,
+                                  presence: viewModel.partnerPresence)
+            } else if isPartner || viewModel.partnerPhotoURL != nil {
                 PresenceAvatarView(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL,
                                    presence: viewModel.partnerPresence, size: 104)
             } else {
@@ -107,20 +122,21 @@ struct ChatContactProfileView: View {
                     .font(.system(size: 42))
                     .foregroundStyle(.white)
                     .frame(width: 104, height: 104)
-                    .background(Color.ftCardElevated, in: Circle())
+                    .background(tema?.ikon ?? Color.ftCardElevated, in: Circle())
                     .accessibilityHidden(true)
             }
             Text(viewModel.partnerName)
                 .font(.title2.bold())
+                .foregroundStyle(metin)
                 .multilineTextAlignment(.center)
             if isPartner, let presence = viewModel.partnerPresence.text(now: viewModel.now) {
                 Text(presence)
                     .font(.subheadline)
-                    .foregroundStyle(viewModel.partnerPresence.isOnline ? Color.ftOnline : Color.ftTextSecondary)
+                    .foregroundStyle(viewModel.partnerPresence.isOnline ? Color.ftOnline : ikincil)
             } else {
                 Text(isPartner ? "Özel sohbet" : "Yalnızca sen görürsün")
                     .font(.subheadline)
-                    .foregroundStyle(Color.ftTextSecondary)
+                    .foregroundStyle(ikincil)
             }
 
             HStack(spacing: 12) {
@@ -137,9 +153,26 @@ struct ChatContactProfileView: View {
                 .accessibilityHint("Sohbete döner ve altta arama çubuğunu açar")
             }
             .padding(.top, 6)
+
+            if case .cayir(let gece) = tema {
+                PikselCimenSeridi(gece: gece)
+                    .padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
+        .padding(.top, tema?.ustBosluk ?? 20)
+        .padding(.bottom, tema?.piksel == true ? 4 : 20)
+        // Temanın küçük izleri: yay ve güneş avatarın arkasında, çiçekler ve kelebekler önünde.
+        .background(alignment: .top) { susler(on: false) }
+        .overlay(alignment: .top) { susler(on: true) }
+    }
+
+    @ViewBuilder
+    private func susler(on: Bool) -> some View {
+        if let tema {
+            ProfilTemaSusleri(tema: tema, on: on)
+                .offset(y: tema.ustBosluk + ProfilTemasi.avatarBoyu / 2 - ProfilTemasi.susAvatarMerkezi.y)
+        }
     }
 
     private func actionButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
@@ -150,16 +183,23 @@ struct ChatContactProfileView: View {
             VStack(spacing: 6) {
                 Image(systemName: systemImage)
                     .font(.title3)
-                    .foregroundStyle(Color.ftAccentLight)
+                    .foregroundStyle(tema?.ikon ?? Color.ftAccentLight)
                 Text(title)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.ftText)
+                    .foregroundStyle(tema?.ikon ?? Color.ftText)
             }
             .frame(width: 96, height: 68)
-            .background(Color.ftCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(satirZemini, in: RoundedRectangle(cornerRadius: dugmeKosesi, style: .continuous))
+            .overlay {
+                if let cerceve = tema?.dugmeCercevesi {
+                    RoundedRectangle(cornerRadius: dugmeKosesi).strokeBorder(cerceve, lineWidth: 2)
+                }
+            }
         }
         .buttonStyle(.plain)
     }
+
+    private var dugmeKosesi: CGFloat { tema?.piksel == true ? 3 : 14 }
 
     private func reload() {
         media = viewModel.sharedMedia()
@@ -313,6 +353,23 @@ struct ChatSharedMediaCell: View {
             if url == nil, item.localThumbnailURL == nil {
                 url = await viewModel.loadThumbnail(for: item)
             }
+        }
+    }
+}
+
+// MARK: - Temalı zemin
+
+private extension View {
+    /// Varsayılan temada uygulamanın zemini; temalıda `ProfilTemaZemini` ve şeffaf üst çubuk.
+    @ViewBuilder
+    func profilZemini(_ tema: ProfilTemasi?) -> some View {
+        if let tema {
+            background { ProfilTemaZemini(tema: tema) }
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbarColorScheme(tema.colorScheme, for: .navigationBar)
+                .tint(tema.ikon)
+        } else {
+            ftScreenBackground()
         }
     }
 }
