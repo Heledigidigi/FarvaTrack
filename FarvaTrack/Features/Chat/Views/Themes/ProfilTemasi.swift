@@ -73,6 +73,18 @@ enum ProfilTemasi: Equatable {
         }
     }
 
+    /// Blok (kart) köşesi: piksel temada kare.
+    var kose: CGFloat { piksel ? 3 : 16 }
+
+    /// Satır ayırıcısı: sohbetteki çubuk ayırıcısıyla aynı (gökkuşağında renkli).
+    var ayirici: (stil: AnyShapeStyle, kalinlik: CGFloat) {
+        switch self {
+        case .tepe(.golden): return (AnyShapeStyle(ThemeRGBA.rgb(184, 100, 46, 0.16).color), 1)
+        case .gokten: return (AnyShapeStyle(ThemeRGBA.rgb(59, 120, 200, 0.14).color), 1)
+        default: return (look.separator.style, look.separator.width)
+        }
+    }
+
     /// Piksel temada düğmelerin ince çerçevesi (gece yok).
     var dugmeCercevesi: Color? {
         if case .cayir(false) = self { return Color(hex: "#7B5A36") }
@@ -91,8 +103,9 @@ enum ProfilTemasi: Equatable {
                      .init(color: zemin, location: 1)], 400)
         case .tepe(let gok):
             let p = HillSkyPreset.preset(gok)
-            return ([.init(color: p.mid.color.opacity(0.9), location: 0), .init(color: p.low.color.opacity(0.8), location: 0.4),
-                     .init(color: p.horizon.color.opacity(0.55), location: 0.62), .init(color: zemin, location: 1)], 540)
+            return ([.init(color: p.mid.color, location: 0), .init(color: p.mid.mixed(with: p.low, 0.5).color, location: 0.2),
+                     .init(color: p.low.color, location: 0.42), .init(color: p.horizon.color.opacity(0.85), location: 0.66),
+                     .init(color: zemin, location: 1)], 640)
         case .gokten:
             return ([.init(color: Color(hex: "#9CC2EE"), location: 0), .init(color: Color(hex: "#BFD7F4"), location: 0.35),
                      .init(color: Color(hex: "#DDEAFA"), location: 0.6), .init(color: zemin, location: 1)], 520)
@@ -353,12 +366,12 @@ struct ProfilTemaSusleri: View {
     // Tepedeki Kedi: avatarın arkasında alçak güneş ışığı.
     private func gunes(_ gok: ChatHillSky) -> some View {
         let renk: Color = switch gok {
-        case .golden: ThemeRGBA.rgb(255, 210, 150, 0.8).color
-        case .rose: ThemeRGBA.rgb(248, 172, 198, 0.42).color
-        case .fire: ThemeRGBA.rgb(255, 170, 100, 0.42).color
+        case .golden: ThemeRGBA.rgb(255, 214, 150, 0.95).color
+        case .rose: ThemeRGBA.rgb(250, 178, 200, 0.7).color
+        case .fire: ThemeRGBA.rgb(255, 176, 100, 0.7).color
         }
-        return RadialGradient(colors: [renk, .clear], center: .center, startRadius: 0, endRadius: 80 * 0.68)
-            .frame(width: 160, height: 160)
+        return RadialGradient(colors: [renk, renk.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: 100)
+            .frame(width: 200, height: 200)
             .position(ProfilTemasi.susAvatarMerkezi)
     }
 }
@@ -584,5 +597,55 @@ struct PikselCimenSeridi: View {
         }
         .frame(height: Self.boy)
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Ortak parçalar (kişi ekranı ve alt ekranları)
+
+extension Optional where Wrapped == ProfilTemasi {
+    var metinRengi: Color { self?.metin ?? Color.ftText }
+    var ikincilRengi: Color { self?.ikincil ?? Color.ftTextSecondary }
+    var ikonRengi: Color { self?.ikon ?? Color.ftAccentLight }
+    var blokRengi: Color { self?.blok ?? Color.ftCard }
+}
+
+extension View {
+    /// Temalıda `ProfilTemaZemini`, şeffaf üst çubuk ve tema rengi; varsayılanda uygulamanın zemini.
+    @ViewBuilder
+    func profilZemini(_ tema: ProfilTemasi?) -> some View {
+        if let tema {
+            background { ProfilTemaZemini(tema: tema) }
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbarColorScheme(tema.colorScheme, for: .navigationBar)
+                .tint(tema.ikon)
+                // Sistem denetimleri (bölümlü seçici, boş durum) temanın açık/koyu haline uysun.
+                .environment(\.colorScheme, tema.colorScheme)
+        } else {
+            ftScreenBackground()
+        }
+    }
+
+    /// Temanın blok zemini (piksel: kare köşe ve ince çerçeve).
+    func profilBlogu(_ tema: ProfilTemasi) -> some View {
+        background(tema.blok, in: RoundedRectangle(cornerRadius: tema.kose, style: .continuous))
+            .overlay {
+                if let cerceve = tema.dugmeCercevesi {
+                    RoundedRectangle(cornerRadius: tema.kose).strokeBorder(cerceve, lineWidth: 2)
+                }
+            }
+    }
+}
+
+/// Satırlar arası ayırıcı: temalıda temanın çizgisi, varsayılanda klasik fırça çizgisi.
+struct ProfilAyirici: View {
+    let tema: ProfilTemasi?
+    var tohum = 1
+
+    var body: some View {
+        if let tema {
+            Rectangle().fill(tema.ayirici.stil).frame(height: tema.ayirici.kalinlik).accessibilityHidden(true)
+        } else {
+            FircaAyirici(tohum: tohum)
+        }
     }
 }

@@ -4,6 +4,10 @@ import SwiftUI
 
 /// WhatsApp'taki kişi bilgisi gibi: büyük avatar, ad, Sesli ara / Ara düğmeleri,
 /// medya ve bağlantılar, sohbet baloncuğu (görünüm).
+///
+/// Liste değil kaydırma: başlık ekranın tam genişliğinde (piksel çimen şeridi kenardan kenara).
+/// Varsayılan temada klasik dil: kartsız satırlar, fırça ayırıcılar, halkalı avatar, aralarında kesik çizgi olan düğmeler.
+/// Temalıda `ProfilTemasi` (önizleme https://claude.ai/artifact/G3c5Fj37ZTmrkn2aQ6AoCW).
 struct ChatContactProfileView: View {
     let viewModel: ChatViewModel
     @Binding var showBubbles: Bool
@@ -19,82 +23,22 @@ struct ChatContactProfileView: View {
     @State private var temaSaati = Date.now
 
     private var isPartner: Bool { viewModel.kind == .partner }
-    /// Sohbetin teması; varsayılan temada nil (ekran klasik kalır). Bkz. `ProfilTemasi`.
+    /// Sohbetin teması; varsayılan temada nil (klasik). Bkz. `ProfilTemasi`.
     private var tema: ProfilTemasi? { ProfilTemasi.secim(viewModel.theme, date: temaSaati) }
-    private var metin: Color { tema?.metin ?? Color.ftText }
-    private var ikincil: Color { tema?.ikincil ?? Color.ftTextSecondary }
-    private var satirZemini: Color { tema?.blok ?? Color.ftCard }
 
     var body: some View {
-        List {
-            header
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-
-            Section {
-                NavigationLink {
-                    ChatSharedContentView(viewModel: viewModel, initialTab: .media, onJump: onJump)
-                } label: {
-                    HStack {
-                        Label("Medya ve bağlantılar", systemImage: "photo.on.rectangle")
-                        Spacer()
-                        Text("\(media.count + links.count)")
-                            .foregroundStyle(ikincil)
-                    }
+        ScrollView {
+            VStack(spacing: 0) {
+                header
+                VStack(alignment: .leading, spacing: tema == nil ? 0 : 12) {
+                    medyaBolumu
+                    gorunumBolumu
                 }
-                .foregroundStyle(metin)
-                if !media.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(media.prefix(12)) { item in
-                                ChatSharedMediaCell(item: item, viewModel: viewModel)
-                                    .frame(width: 82, height: 82)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .onTapGesture { viewerItem = item }
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                }
+                .padding(.horizontal, Constants.Layout.screenPadding)
+                .padding(.bottom, 40)
             }
-            .listRowBackground(satirZemini)
-
-            Section {
-                Button {
-                    showBubbles = true
-                } label: {
-                    HStack {
-                        Label("Sohbet baloncuğu", systemImage: "paintpalette")
-                        Spacer()
-                        Text(bubbleStore.selectedStyle?.name ?? "Varsayılan")
-                            .foregroundStyle(ikincil)
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(ikincil)
-                    }
-                }
-                .foregroundStyle(metin)
-                .accessibilityHint("Mesaj baloncuğunun görünümünü değiştir ya da kendi baloncuğunu tasarla")
-
-                NavigationLink {
-                    ChatThemePickerView(viewModel: viewModel)
-                } label: {
-                    HStack {
-                        Label("Sohbet teması", systemImage: "photo.artframe")
-                        Spacer()
-                        Text(viewModel.theme?.id.title ?? ChatThemeID.plain.title)
-                            .foregroundStyle(ikincil)
-                    }
-                }
-                .foregroundStyle(metin)
-                .accessibilityHint("Bu sohbetin duvar kâğıdını, çubuklarını ve varsayılan baloncuğunu değiştirir; iki tarafta da görünür")
-            } header: {
-                Text("Görünüm").foregroundStyle(tema == nil ? Color.secondary : ikincil)
-            }
-            .listRowBackground(satirZemini)
         }
-        .scrollContentBackground(.hidden)
+        .scrollIndicators(.hidden)
         .profilZemini(tema)
         .navigationTitle(isPartner ? "Kişi bilgisi" : "Notlarım")
         .navigationBarTitleDisplayMode(.inline)
@@ -109,42 +53,125 @@ struct ChatContactProfileView: View {
         .onChange(of: viewModel.messages.count) { _, _ in reload() }
     }
 
+    // MARK: Bölümler
+
+    private var medyaBolumu: some View {
+        blok {
+            NavigationLink {
+                ChatSharedContentView(viewModel: viewModel, initialTab: .media, tema: tema, onJump: onJump)
+            } label: {
+                satir("Medya ve bağlantılar", simge: "photo.on.rectangle", deger: "\(media.count + links.count)")
+            }
+            .buttonStyle(.plain)
+            if !media.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(media.prefix(12)) { item in
+                            ChatSharedMediaCell(item: item, viewModel: viewModel)
+                                .frame(width: 82, height: 82)
+                                .clipShape(RoundedRectangle(cornerRadius: tema?.piksel == true ? 2 : 10, style: .continuous))
+                                .onTapGesture { viewerItem = item }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .padding(.bottom, 8)
+            }
+        }
+    }
+
+    private var gorunumBolumu: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Görünüm")
+                .font(.system(size: tema == nil ? 17 : 13, weight: .semibold))
+                .foregroundStyle(tema == nil ? Color.ftText : tema.ikincilRengi)
+                .textCase(tema == nil ? nil : .uppercase)
+                .padding(.top, tema == nil ? 24 : 12)
+                .padding(.bottom, tema == nil ? 4 : 6)
+                .padding(.leading, tema == nil ? 0 : 4)
+                .accessibilityAddTraits(.isHeader)
+            blok {
+                Button {
+                    showBubbles = true
+                } label: {
+                    satir("Sohbet baloncuğu", simge: "paintpalette", deger: bubbleStore.selectedStyle?.name ?? "Varsayılan")
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Mesaj baloncuğunun görünümünü değiştir ya da kendi baloncuğunu tasarla")
+
+                ProfilAyirici(tema: tema, tohum: 3)
+
+                NavigationLink {
+                    ChatThemePickerView(viewModel: viewModel)
+                } label: {
+                    satir("Sohbet teması", simge: "photo.artframe", deger: viewModel.theme?.id.title ?? ChatThemeID.plain.title)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Bu sohbetin duvar kâğıdını, çubuklarını ve varsayılan baloncuğunu değiştirir; iki tarafta da görünür")
+            }
+        }
+    }
+
+    /// Varsayılanda kartsız (üstte fırça çizgisi), temalıda temanın bloğu.
+    @ViewBuilder
+    private func blok<Icerik: View>(@ViewBuilder _ icerik: () -> Icerik) -> some View {
+        if let tema {
+            VStack(alignment: .leading, spacing: 0) { icerik() }
+                .padding(.horizontal, 14)
+                .profilBlogu(tema)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                FircaAyirici(tohum: 2)
+                icerik()
+            }
+        }
+    }
+
+    private func satir(_ baslik: String, simge: String, deger: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: simge)
+                .font(.system(size: 17))
+                .foregroundStyle(tema == nil ? KlasikRenk.vurgu : tema.ikonRengi)
+                .frame(width: 24)
+            Text(baslik).foregroundStyle(tema.metinRengi)
+            Spacer(minLength: 12)
+            Text(deger).foregroundStyle(tema.ikincilRengi).lineLimit(1)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(tema.ikincilRengi.opacity(0.75))
+                .accessibilityHidden(true)
+        }
+        .font(.system(size: 16))
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: Başlık
+
     private var header: some View {
         VStack(spacing: 12) {
-            if let tema, isPartner || viewModel.partnerPhotoURL != nil {
-                ProfilTemaAvatari(tema: tema, name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL,
-                                  presence: viewModel.partnerPresence)
-            } else if isPartner || viewModel.partnerPhotoURL != nil {
-                PresenceAvatarView(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL,
-                                   presence: viewModel.partnerPresence, size: 104)
-            } else {
-                Image(systemName: "note.text")
-                    .font(.system(size: 42))
-                    .foregroundStyle(.white)
-                    .frame(width: 104, height: 104)
-                    .background(tema?.ikon ?? Color.ftCardElevated, in: Circle())
-                    .accessibilityHidden(true)
-            }
+            avatar
             Text(viewModel.partnerName)
                 .font(.title2.bold())
-                .foregroundStyle(metin)
+                .foregroundStyle(tema.metinRengi)
                 .multilineTextAlignment(.center)
             if isPartner, let presence = viewModel.partnerPresence.text(now: viewModel.now) {
                 Text(presence)
                     .font(.subheadline)
-                    .foregroundStyle(viewModel.partnerPresence.isOnline ? Color.ftOnline : ikincil)
+                    .foregroundStyle(viewModel.partnerPresence.isOnline ? Color.ftOnline : tema.ikincilRengi)
             } else {
                 Text(isPartner ? "Özel sohbet" : "Yalnızca sen görürsün")
                     .font(.subheadline)
-                    .foregroundStyle(ikincil)
+                    .foregroundStyle(tema.ikincilRengi)
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: tema == nil ? 0 : 12) {
                 if isPartner {
                     actionButton("Sesli ara", systemImage: "phone.fill") {
                         CallLauncher.call(viewModel)
                     }
                     .disabled(CallManager.shared.phase.isActive)
+                    if tema == nil { KesikDikeyCizgi().frame(height: 44) }
                 }
                 actionButton("Ara", systemImage: "magnifyingglass") {
                     onFind()
@@ -161,10 +188,23 @@ struct ChatContactProfileView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, tema?.ustBosluk ?? 20)
-        .padding(.bottom, tema?.piksel == true ? 4 : 20)
+        .padding(.bottom, tema?.piksel == true ? 12 : 20)
         // Temanın küçük izleri: yay ve güneş avatarın arkasında, çiçekler ve kelebekler önünde.
         .background(alignment: .top) { susler(on: false) }
         .overlay(alignment: .top) { susler(on: true) }
+    }
+
+    @ViewBuilder
+    private var avatar: some View {
+        if let tema, isPartner || viewModel.partnerPhotoURL != nil {
+            ProfilTemaAvatari(tema: tema, name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL,
+                              presence: viewModel.partnerPresence)
+        } else if isPartner || viewModel.partnerPhotoURL != nil {
+            HalkaliAvatar(name: viewModel.partnerName, photoURL: viewModel.partnerPhotoURL, boy: 108,
+                          cevrimici: viewModel.partnerPresence.isOnline)
+        } else {
+            HalkaliAvatar(name: viewModel.partnerName, photoURL: nil, boy: 108, simge: "note.text")
+        }
     }
 
     @ViewBuilder
@@ -183,27 +223,36 @@ struct ChatContactProfileView: View {
             VStack(spacing: 6) {
                 Image(systemName: systemImage)
                     .font(.title3)
-                    .foregroundStyle(tema?.ikon ?? Color.ftAccentLight)
                 Text(title)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(tema?.ikon ?? Color.ftText)
             }
+            .foregroundStyle(tema == nil ? KlasikRenk.vurgu : tema.ikonRengi)
             .frame(width: 96, height: 68)
-            .background(satirZemini, in: RoundedRectangle(cornerRadius: dugmeKosesi, style: .continuous))
-            .overlay {
-                if let cerceve = tema?.dugmeCercevesi {
-                    RoundedRectangle(cornerRadius: dugmeKosesi).strokeBorder(cerceve, lineWidth: 2)
+            .background {
+                if let tema {
+                    Color.clear.profilBlogu(tema)
                 }
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    private var dugmeKosesi: CGFloat { tema?.piksel == true ? 3 : 14 }
-
     private func reload() {
         media = viewModel.sharedMedia()
         links = viewModel.sharedLinks()
+    }
+}
+
+/// Klasik düğmelerin arasındaki ince kesik çizgi.
+private struct KesikDikeyCizgi: View {
+    var body: some View {
+        Path { p in
+            p.move(to: CGPoint(x: 0.5, y: 0)); p.addLine(to: CGPoint(x: 0.5, y: 44))
+        }
+        .stroke(KlasikRenk.soluk.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+        .frame(width: 1)
+        .accessibilityHidden(true)
     }
 }
 
@@ -218,6 +267,8 @@ struct ChatSharedContentView: View {
 
     let viewModel: ChatViewModel
     let initialTab: Tab
+    /// Sohbetin teması (kişi ekranından gelir); varsayılanda nil.
+    var tema: ProfilTemasi? = nil
     let onJump: (String) -> Void
 
     @State private var tab: Tab = .media
@@ -242,7 +293,7 @@ struct ChatSharedContentView: View {
             case .links: linkList
             }
         }
-        .ftScreenBackground()
+        .profilZemini(tema)
         .navigationTitle("Medya ve bağlantılar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -260,6 +311,7 @@ struct ChatSharedContentView: View {
     private var mediaGrid: some View {
         if media.isEmpty {
             ContentUnavailableView("Medya yok", systemImage: "photo", description: Text("Sohbette paylaşılan fotoğraf ve videolar burada görünür."))
+                .foregroundStyle(tema.ikincilRengi)
         } else {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 2) {
@@ -279,6 +331,7 @@ struct ChatSharedContentView: View {
     private var linkList: some View {
         if links.isEmpty {
             ContentUnavailableView("Bağlantı yok", systemImage: "link", description: Text("Mesajlarda paylaşılan bağlantılar burada görünür."))
+                .foregroundStyle(tema.ikincilRengi)
         } else {
             List(links) { link in
                 Button {
@@ -286,26 +339,28 @@ struct ChatSharedContentView: View {
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "link")
-                            .foregroundStyle(Color.ftAccentLight)
+                            .foregroundStyle(tema.ikonRengi)
                             .frame(width: 40, height: 40)
-                            .background(Color.ftCardElevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(tema == nil ? Color.ftCardElevated : tema.ikonRengi.opacity(0.14),
+                                        in: RoundedRectangle(cornerRadius: tema?.kose ?? 10, style: .continuous))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(link.url.host() ?? link.url.absoluteString)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Color.ftText)
+                                .foregroundStyle(tema.metinRengi)
                                 .lineLimit(1)
                             Text(link.url.absoluteString)
                                 .font(.caption)
-                                .foregroundStyle(Color.ftAccentLight)
+                                .foregroundStyle(tema.ikonRengi)
                                 .lineLimit(1)
                             Text("\(link.isMine ? "Sen" : viewModel.partnerName) · \(link.date.formatted(date: .abbreviated, time: .omitted))")
                                 .font(.caption2)
-                                .foregroundStyle(Color.ftTextSecondary)
+                                .foregroundStyle(tema.ikincilRengi)
                         }
                     }
                 }
-                .listRowBackground(Color.ftCard)
+                .listRowBackground(tema.blokRengi)
+                .listRowSeparatorTint(tema == nil ? nil : tema.ikincilRengi.opacity(0.3))
                 .contextMenu {
                     Button { onJump(link.messageID) } label: { Label("Sohbette göster", systemImage: "text.bubble") }
                     Button { UIPasteboard.general.url = link.url } label: { Label("Kopyala", systemImage: "doc.on.doc") }
@@ -357,19 +412,3 @@ struct ChatSharedMediaCell: View {
     }
 }
 
-// MARK: - Temalı zemin
-
-private extension View {
-    /// Varsayılan temada uygulamanın zemini; temalıda `ProfilTemaZemini` ve şeffaf üst çubuk.
-    @ViewBuilder
-    func profilZemini(_ tema: ProfilTemasi?) -> some View {
-        if let tema {
-            background { ProfilTemaZemini(tema: tema) }
-                .toolbarBackground(.hidden, for: .navigationBar)
-                .toolbarColorScheme(tema.colorScheme, for: .navigationBar)
-                .tint(tema.ikon)
-        } else {
-            ftScreenBackground()
-        }
-    }
-}

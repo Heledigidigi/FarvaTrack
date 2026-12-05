@@ -31,6 +31,8 @@ struct BubblePreview: View {
 
 struct BubblePickerView: View {
     let store: BubbleStyleStore
+    /// Açıldığı sohbetin teması (kişi ekranından); varsayılanda nil.
+    var tema: ProfilTemasi? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var editing: EditorInput?
     @State private var pendingDelete: BubbleStyle?
@@ -49,7 +51,7 @@ struct BubblePickerView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Seçtiğin baloncuk gönderdiğin mesajlarda karşı tarafa da aynen görünür.")
                         .font(.footnote)
-                        .foregroundStyle(Color.ftTextSecondary)
+                        .foregroundStyle(tema.ikincilRengi)
 
                     LazyVGrid(columns: columns, spacing: 12) {
                         defaultCell
@@ -57,7 +59,7 @@ struct BubblePickerView: View {
                     }
 
                     HStack {
-                        Text("Benim baloncuklarım").font(.headline)
+                        Text("Benim baloncuklarım").font(.headline).foregroundStyle(tema.metinRengi)
                         Spacer()
                         Button {
                             editing = EditorInput(style: BubblePresets.all[0], isNew: true)
@@ -65,12 +67,12 @@ struct BubblePickerView: View {
                             Label("Yeni", systemImage: "plus")
                         }
                         .buttonStyle(.bordered)
-                        .tint(Color.ftAccentLight)
+                        .tint(tema.ikonRengi)
                     }
                     if store.myStyles.isEmpty {
                         Text("Henüz kendi baloncuğun yok. Hazır bir baloncuğa uzun basıp \"Kopyasını düzenle\" diyebilir ya da sıfırdan tasarlayabilirsin.")
                             .font(.footnote)
-                            .foregroundStyle(Color.ftTextSecondary)
+                            .foregroundStyle(tema.ikincilRengi)
                     } else {
                         LazyVGrid(columns: columns, spacing: 12) {
                             ForEach(store.myStyles) { style in cell(style) }
@@ -79,7 +81,7 @@ struct BubblePickerView: View {
                 }
                 .padding(Constants.Layout.screenPadding)
             }
-            .ftScreenBackground()
+            .profilZemini(tema)
             .navigationTitle("Baloncuklar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -101,6 +103,18 @@ struct BubblePickerView: View {
         }
     }
 
+    private var hucreKosesi: CGFloat { tema?.kose ?? 16 }
+
+    private var hucreZemini: some View {
+        RoundedRectangle(cornerRadius: hucreKosesi, style: .continuous).fill(tema.blokRengi)
+    }
+
+    /// Seçili hücre temanın simge rengiyle; piksel temada seçili olmayan da ince çerçeveli.
+    private func hucreCercevesi(_ selected: Bool) -> some View {
+        let renk: Color = selected ? (tema == nil ? Color.ftAccentLight : tema.ikonRengi) : (tema?.dugmeCercevesi ?? .clear)
+        return RoundedRectangle(cornerRadius: hucreKosesi, style: .continuous).strokeBorder(renk, lineWidth: 2)
+    }
+
     private var defaultCell: some View {
         let selected = store.selectedID == nil
         return Button {
@@ -108,15 +122,17 @@ struct BubblePickerView: View {
             Haptics.selection()
         } label: {
             VStack(spacing: 8) {
+                // Temalı sohbette varsayılan baloncuk temanın giden baloncuğudur.
                 Text("Merhaba!")
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color.ftAccent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .foregroundStyle(.white)
-                Text("Varsayılan").font(.caption.weight(.semibold))
+                    .background(tema?.look.outgoing.style ?? AnyShapeStyle(Color.ftAccent),
+                                in: RoundedRectangle(cornerRadius: tema?.look.cornerRadius ?? 18, style: .continuous))
+                    .foregroundStyle(tema?.look.outgoingText.color ?? .white)
+                Text(tema == nil ? "Varsayılan" : "Temanınki").font(.caption.weight(.semibold)).foregroundStyle(tema.metinRengi)
             }
             .frame(maxWidth: .infinity, minHeight: 110)
-            .background(Color.ftCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(selected ? Color.ftAccentLight : .clear, lineWidth: 2))
+            .background(hucreZemini)
+            .overlay(hucreCercevesi(selected))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Varsayılan baloncuk")
@@ -140,12 +156,12 @@ struct BubblePickerView: View {
                 } else {
                     BubblePreview(style: style, assets: store.assets(for: style, ownerID: owner), text: "Merhaba!", cacheOwner: owner)
                 }
-                Text(style.name).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(style.name).font(.caption.weight(.semibold)).lineLimit(1).foregroundStyle(tema.metinRengi)
             }
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 110)
-            .background(Color.ftCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(selected ? Color.ftAccentLight : .clear, lineWidth: 2))
+            .background(hucreZemini)
+            .overlay(hucreCercevesi(selected))
         }
         .buttonStyle(.plain)
         .contextMenu {

@@ -34,6 +34,13 @@ final class ProfilTemasiTests: XCTestCase {
         XCTAssertGreaterThan(ProfilTemasi.gokkusagiYaricap.lowerBound, ProfilTemasi.avatarBoyu / 2)
     }
 
+    func testPikselBloklarKareKoseli() {
+        XCTAssertEqual(ProfilTemasi.cayir(gece: false).kose, 3)
+        XCTAssertEqual(ProfilTemasi.gokten.kose, 16)
+        XCTAssertNotNil(ProfilTemasi.cayir(gece: false).dugmeCercevesi)
+        XCTAssertNil(ProfilTemasi.gokkusagi.dugmeCercevesi)
+    }
+
     func testCayirKedisiAraSiraGecer() {
         let w: CGFloat = 390
         // 3. saniyede soldan girer, 9 sn'de sağdan çıkar, döngünün kalanında görünmez.

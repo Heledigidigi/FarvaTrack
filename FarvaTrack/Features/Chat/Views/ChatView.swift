@@ -12,6 +12,11 @@ struct ChatView: View {
     @State private var showAddFriend = false
     @State private var path: [ChatDestination] = []
 
+    /// Baloncuk seçici kişi ekranından açılır: açık sohbetin temasına bürünür.
+    private var acikSohbetTemasi: ProfilTemasi? {
+        path.last.flatMap { hub.viewModel(for: $0) }.flatMap { ProfilTemasi.secim($0.theme) }
+    }
+
     var body: some View {
         @Bindable var hub = hub
 
@@ -61,7 +66,7 @@ struct ChatView: View {
                 }
             }
             .sheet(isPresented: $showBubbles) {
-                BubblePickerView(store: bubbleStore)
+                BubblePickerView(store: bubbleStore, tema: acikSohbetTemasi)
             }
             .sheet(isPresented: $showAddFriend) {
                 AddFriendView(
