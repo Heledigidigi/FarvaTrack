@@ -230,11 +230,7 @@ struct HerbaryumView: View {
     // MARK: Izgara
 
     private func izgara(_ ay: Herbaryum.Ay, _ r: HerbRenk) -> some View {
-        let sutunlar = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-        return LazyVGrid(columns: sutunlar, spacing: 2) {
-            ForEach(0..<ay.bosluk, id: \.self) { _ in
-                Color.clear.aspectRatio(1 / 1.3, contentMode: .fit)
-            }
+        TakvimIzgarasi(bosluk: ay.bosluk) {
             ForEach(ay.gunler) { gun in
                 hucre(gun, r)
             }
@@ -244,7 +240,6 @@ struct HerbaryumView: View {
     @ViewBuilder
     private func hucre(_ gun: Herbaryum.Gun, _ r: HerbRenk) -> some View {
         let govde = Color.clear
-            .aspectRatio(1 / 1.3, contentMode: .fit)
             .overlay { HerbaryumHucresi(gun: gun, renk: r, basiliyor: basiliyor == Herbaryum.gunNo(gun.tarih)) }
         if gun.hedefte {
             Button {
@@ -275,6 +270,35 @@ struct HerbaryumView: View {
         Task {
             try? await Task.sleep(for: .seconds(1.3))
             basiliyor = nil
+        }
+    }
+}
+
+/// Takvim ızgarası: 7 sütun, her hücre genişliğin 1/7'si × 1,3, satırlar arası 2 pt.
+/// Hücreler sabit ölçüyle yerleşir; çiçek eklense de hiçbir hafta satırının boyu ya da eni değişmez.
+private struct TakvimIzgarasi: Layout {
+    /// Ayın ilk gününden önceki boş hücre sayısı.
+    let bosluk: Int
+    private let satirArasi: CGFloat = 2
+
+    private func hucre(_ genislik: CGFloat) -> CGSize {
+        let w = genislik / 7
+        return CGSize(width: w, height: w * 1.3)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = proposal.width ?? 340
+        let h = hucre(w).height
+        let satir = (bosluk + subviews.count + 6) / 7
+        return CGSize(width: w, height: CGFloat(satir) * h + CGFloat(max(satir - 1, 0)) * satirArasi)
+    }
+
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let o = hucre(b.width)
+        for (i, v) in subviews.enumerated() {
+            let k = i + bosluk
+            v.place(at: CGPoint(x: b.minX + CGFloat(k % 7) * o.width, y: b.minY + CGFloat(k / 7) * (o.height + satirArasi)),
+                    anchor: .topLeading, proposal: ProposedViewSize(o))
         }
     }
 }
