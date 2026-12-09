@@ -1,0 +1,9 @@
+branch: herbaryum-tam-ekran
+commit: e66af55e4ad86b869120459944dcd05bc3b6f614
+run: https://github.com/Heledigidigi/FarvaTrack/actions/runs/48254852958
+build: success
+test: success
+worker-test: success
+main: hizli-ileri (bu dalin IPA'si tam)
+main'in gerisinde: 0 commit
+time: 2026-12-09 08:03:57 UTC

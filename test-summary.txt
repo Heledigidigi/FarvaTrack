@@ -1,0 +1,125 @@
+10551:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10552:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10553:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10554:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10555:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10556:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10557:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10558:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10559:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10560:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10561:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10562:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10563:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10564:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10565:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10566:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10567:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10568:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10569:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10570:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10571:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10572:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10573:2026-12-09 07:58:49.852 appintentsnltrainingprocessor[21970:64945] error: Unable to parse extract.actionsdata
+10735:	 Executed 5 tests, with 0 failures (0 unexpected) in 1.131 (1.133) seconds
+10744:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.021 (4.175) seconds
+10762:	 Executed 7 tests, with 0 failures (0 unexpected) in 0.018 (15.381) seconds
+10773:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.010 (0.021) seconds
+10792:	 Executed 8 tests, with 0 failures (0 unexpected) in 0.051 (6.801) seconds
+10805:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.034 (0.480) seconds
+10812:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+10833:	 Executed 9 tests, with 0 failures (0 unexpected) in 18.040 (18.160) seconds
+10844:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.101 (0.102) seconds
+10857:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.008 (9.724) seconds
+10870:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.189 (5.124) seconds
+10886:2026-12-09 08:02:15.403852+0000 FarvaTrack[24226:72494] [FarvaTrack] createImageAtIndex:2185: *** ERROR: createImageAtIndex[0] - 'n/a ' - failed to create image [-62]
+10887:2026-12-09 08:02:15.403972+0000 FarvaTrack[24226:72494] [FarvaTrack] CGImageSourceCreateImageAtIndex:5179: *** ERROR: CGImageSourceCreateImageAtIndex[0] - 'n/a ' - failed to create image [-62]
+10892:	 Executed 8 tests, with 0 failures (0 unexpected) in 1.757 (1.913) seconds
+10915:	 Executed 10 tests, with 0 failures (0 unexpected) in 2.509 (2.514) seconds
+10930:	 Executed 6 tests, with 0 failures (0 unexpected) in 0.021 (0.438) seconds
+10957:	 Executed 12 tests, with 0 failures (0 unexpected) in 0.016 (0.655) seconds
+10978:	 Executed 9 tests, with 0 failures (0 unexpected) in 0.628 (0.995) seconds
+11001:	 Executed 10 tests, with 0 failures (0 unexpected) in 1.297 (2.606) seconds
+11006:	 Executed 1 test, with 0 failures (0 unexpected) in 0.609 (0.610) seconds
+11013:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.010 (0.012) seconds
+11028:	 Executed 6 tests, with 0 failures (0 unexpected) in 0.335 (0.336) seconds
+11045:	 Executed 7 tests, with 0 failures (0 unexpected) in 0.010 (0.754) seconds
+11050:	 Executed 1 test, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+11063:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.049 (5.469) seconds
+11073:2026-12-09 08:02:32.401397+0000 FarvaTrack[24226:75707] [FarvaTrack] CGImageSourceCreateThumbnailAtIndex:5277: *** ERROR: CGImageSourceCreateThumbnailAtIndex[0] - 'n/a ' - failed to create thumbnail [-50] {alw:1, abs: -1 tra:1 max:2048}
+11076:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.383 (0.385) seconds
+11103:	 Executed 12 tests, with 0 failures (0 unexpected) in 8.747 (9.928) seconds
+11110:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+11137:	 Executed 12 tests, with 0 failures (0 unexpected) in 0.042 (0.045) seconds
+11154:	 Executed 7 tests, with 0 failures (0 unexpected) in 1.641 (1.649) seconds
+11161:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+11178:	 Executed 7 tests, with 0 failures (0 unexpected) in 3.146 (3.150) seconds
+11193:	 Executed 6 tests, with 0 failures (0 unexpected) in 1.734 (1.736) seconds
+11202:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.030 (0.140) seconds
+11209:	 Executed 2 tests, with 0 failures (0 unexpected) in 1.121 (1.122) seconds
+11216:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.007 (0.009) seconds
+11223:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+11232:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.042 (0.130) seconds
+11257:	 Executed 11 tests, with 0 failures (0 unexpected) in 5.685 (5.693) seconds
+11262:	 Executed 1 test, with 0 failures (0 unexpected) in 0.019 (0.020) seconds
+11289:	 Executed 12 tests, with 0 failures (0 unexpected) in 0.064 (0.073) seconds
+11298:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.850 (0.852) seconds
+11307:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
+11368:	 Executed 29 tests, with 0 failures (0 unexpected) in 6.826 (6.839) seconds
+11396:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.885 (0.887) seconds
+11415:	 Executed 8 tests, with 0 failures (0 unexpected) in 0.149 (0.153) seconds
+11430:	 Executed 6 tests, with 0 failures (0 unexpected) in 3.298 (3.300) seconds
+11445:	 Executed 6 tests, with 0 failures (0 unexpected) in 0.023 (0.025) seconds
+11456:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.078 (0.080) seconds
+11465:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.016 (0.018) seconds
+11482:	 Executed 7 tests, with 0 failures (0 unexpected) in 0.132 (0.145) seconds
+11499:	 Executed 7 tests, with 0 failures (0 unexpected) in 0.080 (0.082) seconds
+11514:	 Executed 6 tests, with 0 failures (0 unexpected) in 0.867 (0.870) seconds
+11521:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.020 (0.020) seconds
+11552:	 Executed 14 tests, with 0 failures (0 unexpected) in 2.036 (2.043) seconds
+11569:	 Executed 7 tests, with 0 failures (0 unexpected) in 0.013 (0.032) seconds
+11580:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.803 (0.805) seconds
+11593:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.010 (0.012) seconds
+11602:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.224 (0.225) seconds
+11623:	 Executed 9 tests, with 0 failures (0 unexpected) in 0.624 (0.630) seconds
+11632:	 Executed 3 tests, with 0 failures (0 unexpected) in 0.318 (0.319) seconds
+11639:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.032 (0.033) seconds
+11658:	 Executed 8 tests, with 0 failures (0 unexpected) in 0.236 (0.251) seconds
+11663:	 Executed 1 test, with 0 failures (0 unexpected) in 0.006 (0.006) seconds
+11674:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.014 (0.016) seconds
+11699:	 Executed 11 tests, with 0 failures (0 unexpected) in 0.988 (0.993) seconds
+11714:	 Executed 6 tests, with 0 failures (0 unexpected) in 0.030 (0.033) seconds
+11721:	 Executed 2 tests, with 0 failures (0 unexpected) in 0.004 (0.012) seconds
+11740:	 Executed 8 tests, with 0 failures (0 unexpected) in 0.389 (0.391) seconds
+11751:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.006) seconds
+11772:	 Executed 9 tests, with 0 failures (0 unexpected) in 0.014 (0.265) seconds
+11787:	 Executed 6 tests, with 0 failures (0 unexpected) in 0.331 (0.334) seconds
+11800:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.098 (0.100) seconds
+11817:	 Executed 7 tests, with 0 failures (0 unexpected) in 0.065 (0.308) seconds
+11831:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.208 (0.801) seconds
+11852:	 Executed 9 tests, with 0 failures (0 unexpected) in 0.172 (0.176) seconds
+11869:	 Executed 7 tests, with 0 failures (0 unexpected) in 0.670 (0.671) seconds
+11882:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.006 (0.010) seconds
+11887:	 Executed 1 test, with 0 failures (0 unexpected) in 0.012 (0.019) seconds
+11892:	 Executed 1 test, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+11923:	 Executed 14 tests, with 0 failures (0 unexpected) in 2.139 (2.425) seconds
+11926:2026-12-09 08:03:20.592330+0000 FarvaTrack[24226:72494] [FarvaTrack] CGImageSourceCreateThumbnailAtIndex:5277: *** ERROR: CGImageSourceCreateThumbnailAtIndex[0] - 'n/a ' - failed to create thumbnail [-50] {alw:1, abs: -1 tra:1 max:1024}
+11947:	 Executed 10 tests, with 0 failures (0 unexpected) in 2.565 (3.655) seconds
+11960:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+11971:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.414 (0.416) seconds
+11990:	 Executed 8 tests, with 0 failures (0 unexpected) in 0.099 (0.511) seconds
+12005:2026-12-09 08:03:27.768060+0000 FarvaTrack[24226:72494] [FarvaTrack] CGImageSourceCreateThumbnailAtIndex:5277: *** ERROR: CGImageSourceCreateThumbnailAtIndex[0] - 'n/a ' - failed to create thumbnail [-50] {alw:1, abs: -1 tra:1 max:1024}
+12008:	 Executed 7 tests, with 0 failures (0 unexpected) in 2.528 (2.530) seconds
+12013:	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+12026:	 Executed 5 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+12045:	 Executed 8 tests, with 0 failures (0 unexpected) in 0.780 (0.782) seconds
+12060:	 Executed 6 tests, with 0 failures (0 unexpected) in 0.014 (0.015) seconds
+12065:	 Executed 1 test, with 0 failures (0 unexpected) in 0.039 (0.040) seconds
+12076:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.005 (0.006) seconds
+12097:	 Executed 9 tests, with 0 failures (0 unexpected) in 0.974 (0.978) seconds
+12122:	 Executed 11 tests, with 0 failures (0 unexpected) in 1.035 (1.191) seconds
+12143:	 Executed 9 tests, with 0 failures (0 unexpected) in 0.019 (0.021) seconds
+12154:	 Executed 4 tests, with 0 failures (0 unexpected) in 0.270 (0.271) seconds
+12156:	 Executed 563 tests, with 0 failures (0 unexpected) in 80.955 (138.590) seconds
+12158:	 Executed 563 tests, with 0 failures (0 unexpected) in 80.955 (138.686) seconds
+12166:** TEST SUCCEEDED **
