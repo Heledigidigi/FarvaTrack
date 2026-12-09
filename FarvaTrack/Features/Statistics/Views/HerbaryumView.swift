@@ -59,8 +59,9 @@ struct DolduranGorsel: View {
 
 // MARK: - Herbaryum ekranı
 
-/// Herbaryum kendi tam ekranında: kâğıt ekranın zemini, çerçeve ekranın kenarlarında.
-/// Açıkta damask kâğıt + damask çerçeve, koyuda gece yaprağı (çerçevesi görselin içinde). Ölçüler iki görünümde aynı.
+/// Herbaryum kendi tam ekranında: kâğıt ekranın tamamını kaplar, ince ve soluk çerçeve ekranın kenarlarında
+/// (göze batmasın, zeminle bir bütün dursun). Açıkta damask kâğıt + damask çerçeve, koyuda gece kâğıdı + altın sarmaşık.
+/// Ölçüler iki görünümde aynı. Sekme çubuğu bu ekranda gizli.
 struct HerbaryumView: View {
     /// Gün başı → o günün toplam adımı.
     let gunluk: [Date: Double]
@@ -75,7 +76,7 @@ struct HerbaryumView: View {
     @State private var secili: Herbaryum.Gun?
 
     private var renk: HerbRenk { HerbRenk(koyu: sema == .dark) }
-    private let kenar: CGFloat = 20
+    private let kenar: CGFloat = 12
 
     static func ayBasi(_ t: Date, takvim: Calendar = .current) -> Date {
         takvim.date(from: takvim.dateComponents([.year, .month], from: t)) ?? t
@@ -103,6 +104,7 @@ struct HerbaryumView: View {
             .padding(.bottom, 4)
         }
         .klasikEkran("Herbaryum")
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { bugunuBastir(ay) }
         .onChange(of: ay) { _, yeni in bugunuBastir(yeni) }
         // Kart kendi içinde solup belirir; sistem geçişi kapalı.
@@ -118,11 +120,14 @@ struct HerbaryumView: View {
 
     // MARK: Zemin
 
-    /// Ekranın tamamı: açıkta damask kâğıt, koyuda gece yaprağının koyu zemini.
+    /// Ekranın tamamı: açıkta damask kâğıt, koyuda gece kâğıdının ortası (kendi çerçevesi görünmesin diye 1,7 kat yakın).
     @ViewBuilder
     private func ekranZemini(_ r: HerbRenk) -> some View {
         if r.koyu {
             Color(hex: "#1A0B0C")
+                .overlay { Image("HerbGece").resizable().scaledToFill().scaleEffect(1.7) }
+                .clipped()
+                .overlay { Color(red: 42 / 255, green: 14 / 255, blue: 16 / 255).opacity(0.25) }
         } else {
             ZStack {
                 DolduranGorsel(ad: "HerbDamaskIc")
@@ -133,13 +138,13 @@ struct HerbaryumView: View {
         }
     }
 
-    /// Yaprağın çerçevesi: açıkta damask çerçeve, koyuda çerçevesiyle birlikte gece yaprağı.
+    /// Yaprağın çerçevesi: ince (12 pt) ve yarı saydam, zeminle karışır.
     @ViewBuilder
     private func cerceve(_ r: HerbRenk) -> some View {
         if r.koyu {
-            Image("HerbGece").resizable()
+            DokuCerceve(ad: "HerbGeceCerceve", dilim: 74, kalinlik: kenar).opacity(0.45)
         } else {
-            DokuCerceve(ad: "HerbDamaskCerceve", dilim: 64, kalinlik: kenar)
+            DokuCerceve(ad: "HerbDamaskCerceve", dilim: 64, kalinlik: kenar).opacity(0.5)
         }
     }
 
