@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Adım herbaryumu (önizleme: https://claude.ai/artifact/5wUCkZWdBqo57W8nSjEEKc).
+// Adım herbaryumu, kendi tam ekranında (önizleme: https://claude.ai/artifact/5wUCkZWdBqo57W8nSjEEKc).
 // Açık görünümde damask kâğıt + damask çerçeve, koyu görünümde "gece" yaprağı; ölçüler iki görünümde aynı.
 
 /// Herbaryumun renkleri; açık = damask, koyu = gece.
@@ -57,31 +57,98 @@ struct DolduranGorsel: View {
     }
 }
 
-// MARK: - Yaprak
+// MARK: - Herbaryum ekranı
 
-struct HerbaryumYapragi: View {
-    let ay: Herbaryum.Ay
-    let oncekiVar: Bool
-    let sonrakiVar: Bool
-    var onceki: () -> Void
-    var sonraki: () -> Void
-    var cicegeDokun: (Herbaryum.Gun) -> Void
+/// Herbaryum kendi tam ekranında: kâğıt ekranın zemini, çerçeve ekranın kenarlarında.
+/// Açıkta damask kâğıt + damask çerçeve, koyuda gece yaprağı (çerçevesi görselin içinde). Ölçüler iki görünümde aynı.
+struct HerbaryumView: View {
+    /// Gün başı → o günün toplam adımı.
+    let gunluk: [Date: Double]
+    let hedef: Double
 
     @Environment(\.colorScheme) private var sema
     @Environment(\.accessibilityReduceMotion) private var hareketiAzalt
     /// Bugünün çiçeği bir kez "bastırılır"; hangi gün bastırıldığı burada tutulur.
     @AppStorage("herbaryum.basilanGun") private var basilanGun = 0
     @State private var basiliyor: Int?
+    @State private var ayBasi = HerbaryumView.ayBasi(.now)
+    @State private var secili: Herbaryum.Gun?
 
     private var renk: HerbRenk { HerbRenk(koyu: sema == .dark) }
     private let kenar: CGFloat = 20
 
+    static func ayBasi(_ t: Date, takvim: Calendar = .current) -> Date {
+        takvim.date(from: takvim.dateComponents([.year, .month], from: t)) ?? t
+    }
+
+    /// Kaydı olan en eski ay; daha gerisine gidilmez.
+    private var ilkAy: Date {
+        Self.ayBasi(gunluk.filter { $0.value > 0 }.keys.min() ?? .now)
+    }
+
+    private var buAy: Date { Self.ayBasi(.now) }
+
     var body: some View {
         let r = renk
+        let ay = Herbaryum.ay(ayBasi, gunluk: gunluk, hedef: hedef)
+        ZStack {
+            ekranZemini(r).ignoresSafeArea()
+            // Sığarsa kaydırma yok; küçük ekranda yaprak kayar.
+            ViewThatFits(in: .vertical) {
+                yaprak(ay, r)
+                ScrollView { yaprak(ay, r) }
+                    .scrollIndicators(.hidden)
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 4)
+        }
+        .klasikEkran("Herbaryum")
+        .onAppear { bugunuBastir(ay) }
+        .onChange(of: ay) { _, yeni in bugunuBastir(yeni) }
+        // Kart kendi içinde solup belirir; sistem geçişi kapalı.
+        .fullScreenCover(item: $secili) { gun in
+            HerbaryumCicekKarti(gun: gun) {
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { secili = nil }
+            }
+            .presentationBackground(.clear)
+        }
+    }
+
+    // MARK: Zemin
+
+    /// Ekranın tamamı: açıkta damask kâğıt, koyuda gece yaprağının koyu zemini.
+    @ViewBuilder
+    private func ekranZemini(_ r: HerbRenk) -> some View {
+        if r.koyu {
+            Color(hex: "#1A0B0C")
+        } else {
+            ZStack {
+                DolduranGorsel(ad: "HerbDamaskIc")
+                EllipticalGradient(colors: [Color(red: 1, green: 246 / 255, blue: 226 / 255).opacity(0.9), .clear],
+                                   center: UnitPoint(x: 0.85, y: 0), startRadiusFraction: 0, endRadiusFraction: 0.55)
+                    .opacity(0.45)
+            }
+        }
+    }
+
+    /// Yaprağın çerçevesi: açıkta damask çerçeve, koyuda çerçevesiyle birlikte gece yaprağı.
+    @ViewBuilder
+    private func cerceve(_ r: HerbRenk) -> some View {
+        if r.koyu {
+            Image("HerbGece").resizable()
+        } else {
+            DokuCerceve(ad: "HerbDamaskCerceve", dilim: 64, kalinlik: kenar)
+        }
+    }
+
+    private func yaprak(_ ay: Herbaryum.Ay, _ r: HerbRenk) -> some View {
         VStack(spacing: 0) {
-            ayBasligi(r)
+            ayBasligi(ay, r)
             haftaGunleri(r)
-            izgara(r)
+            izgara(ay, r)
+            Spacer(minLength: 0)
             EtiketYeri {
                 HerbaryumEtiketi(ay: ay, koyu: r.koyu)
                     .overlay(alignment: .topLeading) {
@@ -89,53 +156,36 @@ struct HerbaryumYapragi: View {
                     }
             }
         }
+        .frame(maxHeight: .infinity)
         .padding(.top, 14)
         .padding(.horizontal, 2)
         .padding(.bottom, 16)
         .padding(kenar)
-        .background { zemin(r) }
-        .shadow(color: r.golge.opacity(r.koyu ? 0.5 : 0.18), radius: 0.5, y: 1)
-        .shadow(color: r.golge.opacity(r.koyu ? 0.45 : 0.3), radius: 12, y: 12)
-        .onAppear(perform: bugunuBastir)
-        .onChange(of: ay) { _, _ in bugunuBastir() }
+        .background { cerceve(r) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Herbaryum yaprağı")
     }
 
-    // MARK: Zemin
-
-    @ViewBuilder
-    private func zemin(_ r: HerbRenk) -> some View {
-        if r.koyu {
-            Image("HerbGece").resizable()
-        } else {
-            ZStack {
-                DolduranGorsel(ad: "HerbDamaskIc").padding(kenar)
-                EllipticalGradient(colors: [Color(red: 1, green: 246 / 255, blue: 226 / 255).opacity(0.9), .clear],
-                                   center: UnitPoint(x: 0.85, y: 0), startRadiusFraction: 0, endRadiusFraction: 0.55)
-                    .opacity(0.45)
-                    .padding(kenar)
-                    .allowsHitTesting(false)
-                DokuCerceve(ad: "HerbDamaskCerceve", dilim: 64, kalinlik: kenar)
-            }
-        }
-    }
-
     // MARK: Ay başlığı
 
-    private func ayBasligi(_ r: HerbRenk) -> some View {
+    private func ayBasligi(_ ay: Herbaryum.Ay, _ r: HerbRenk) -> some View {
         HStack {
-            okDugmesi(sol: true, etkin: oncekiVar, r: r, eylem: onceki)
+            okDugmesi(sol: true, etkin: ayBasi > ilkAy, r: r) { kaydir(-1) }
             Spacer()
             Text(HerbaryumBicim.ayAdi(ay.baslangic))
                 .font(.herb(20, .semibold))
                 .foregroundStyle(r.sepya)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            okDugmesi(sol: false, etkin: sonrakiVar, r: r, eylem: sonraki)
+            okDugmesi(sol: false, etkin: ayBasi < buAy, r: r) { kaydir(1) }
         }
         .padding(.horizontal, 2)
         .padding(.bottom, 12)
+    }
+
+    private func kaydir(_ yon: Int) {
+        guard let yeni = Calendar.current.date(byAdding: .month, value: yon, to: ayBasi) else { return }
+        ayBasi = min(max(yeni, ilkAy), buAy)
     }
 
     private func okDugmesi(sol: Bool, etkin: Bool, r: HerbRenk, eylem: @escaping () -> Void) -> some View {
@@ -174,7 +224,7 @@ struct HerbaryumYapragi: View {
 
     // MARK: Izgara
 
-    private func izgara(_ r: HerbRenk) -> some View {
+    private func izgara(_ ay: Herbaryum.Ay, _ r: HerbRenk) -> some View {
         let sutunlar = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
         return LazyVGrid(columns: sutunlar, spacing: 2) {
             ForEach(0..<ay.bosluk, id: \.self) { _ in
@@ -194,7 +244,9 @@ struct HerbaryumYapragi: View {
         if gun.hedefte {
             Button {
                 Haptics.impact(.light)
-                cicegeDokun(gun)
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { secili = gun }
             } label: { govde.contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(HerbaryumBicim.erisim(gun))
@@ -207,7 +259,7 @@ struct HerbaryumYapragi: View {
     }
 
     /// Bugünün hedefi tutturulduysa ve çiçeği daha önce bastırılmadıysa bastırılma anını oynatır.
-    private func bugunuBastir() {
+    private func bugunuBastir(_ ay: Herbaryum.Ay) {
         guard let bugun = ay.gunler.first(where: { $0.bugun && $0.hedefte }) else { return }
         let no = Herbaryum.gunNo(bugun.tarih)
         guard basilanGun != no else { return }
@@ -232,7 +284,7 @@ private struct EtiketYeri: Layout {
 
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let L = b.width * 0.64
-        subviews.first?.place(at: CGPoint(x: b.maxX - L, y: b.minY + b.width * 0.134 + 10), anchor: .topLeading,
+        subviews.first?.place(at: CGPoint(x: b.maxX - L, y: b.maxY), anchor: .bottomLeading,
                               proposal: ProposedViewSize(width: L, height: nil))
     }
 }
@@ -285,16 +337,21 @@ private struct HerbaryumHucresi: View {
         let boy = w * 0.9
         // Bastırılma: yukarıdan, büyük ve dönük gelir; kâğıda oturur.
         let oturdu = !basiliyor || basildi
+        // Gölgeler çiçekle birlikte bir kez çizilip saklanır (drawingGroup): kaydırırken her karede yeniden hesaplanmaz.
         return Image(c.gorsel)
             .resizable()
             .scaledToFit()
             .frame(width: boy, height: boy)
-            .rotationEffect(.degrees(oturdu ? aci : aci + 25))
+            .rotationEffect(.degrees(aci))
+            .padding(8)
+            .shadow(color: renk.golge.opacity(renk.koyu ? 0.6 : 0.38), radius: 0.3, y: 0.5)
+            .shadow(color: renk.golge.opacity(renk.koyu ? 0.35 : 0.14), radius: 2.5, y: 3)
+            .drawingGroup()
+            .padding(-8)
+            .rotationEffect(.degrees(oturdu ? 0 : 25))
             .scaleEffect(oturdu ? 1 : 1.35)
             .offset(y: oturdu ? 0 : -18)
             .opacity(oturdu ? 1 : 0)
-            .shadow(color: renk.golge.opacity(renk.koyu ? 0.6 : 0.38), radius: 0.3, y: 0.5)
-            .shadow(color: renk.golge.opacity(renk.koyu ? 0.35 : 0.14), radius: 2.5, y: 3)
             .position(x: w / 2, y: h * 0.30 + boy / 2)
             .onChange(of: basiliyor, initial: true) { _, yeni in
                 guard yeni else { return }
@@ -361,8 +418,12 @@ struct HerbaryumEtiketi: View {
                 DokuCerceve(ad: "HerbDamaskCerceve", dilim: 64, kalinlik: 10)
             }
         }
+        // Gölgeyle birlikte bir kez çizilip saklanır (kaydırırken yeniden hesaplanmaz).
+        .padding(12)
         .shadow(color: r.golge.opacity(koyu ? 0.5 : 0.22), radius: 0.5, y: 0.5)
         .shadow(color: r.golge.opacity(koyu ? 0.5 : 0.3), radius: 5, y: 5)
+        .drawingGroup()
+        .padding(-12)
         .accessibilityElement(children: .combine)
     }
 
@@ -400,60 +461,105 @@ struct HerbaryumEtiketi: View {
 // MARK: - Kedi misafiri
 
 /// Etiketin üstünde uyuyan kedi: açıkta krem kedi, koyuda tekir; kuyruk sağ köşeden etiketin dışına sarkar.
-/// Ölçüler etiket genişliğine (L) bağlı; 480 piksellik görselde --y karın çizgisi, (px, py) kuyruk ekseni.
-/// Hafifçe nefes alır, kuyruğu arada bir kıpırdar; dokununca kısa bir gerinme ve kuyruk sallama.
+/// Ölçüler etiket genişliğine (L) bağlı; 480 piksellik görselde y karın çizgisi, (px, py) kuyruk ekseni.
+/// Hafifçe nefes alır (4,6 sn), kuyruğu 11 sn'de bir kıpırdar; dokununca kısa bir gerinme ve kuyruk sallama.
+/// Başarım: gövde ve kuyruk gölgeleriyle birlikte bir kez çizilip saklanır (drawingGroup); hareketler yalnız
+/// ölçek/dönme olduğundan her karede yeniden çizim yapılmaz. Gerinme kare kare yalnız dokunuştan sonraki 0,9 sn çalışır.
 private struct KediMisafiri: View {
     let L: CGFloat
     let koyu: Bool
 
     @Environment(\.accessibilityReduceMotion) private var hareketiAzalt
-    @State private var dokunus: Date?
+    @State private var nefes = false
+    @State private var dokunus = 0
 
     private struct Olcu {
         let govde: String, kuyruk: String
         let g: CGFloat, x: CGFloat, y: CGFloat, yukseklik: CGFloat
-        let g0: CGFloat, g1: CGFloat, nefesY: CGFloat, px: CGFloat, py: CGFloat, ka: Double, gecikme: Double
+        let g0: CGFloat, g1: CGFloat, nefesY: CGFloat, px: CGFloat, py: CGFloat, ka: Double
     }
 
     private var olcu: Olcu {
         if koyu {
             let g = (L + 2) * 1.11628
             return Olcu(govde: "HerbKediTekirGovde", kuyruk: "HerbKediTekirKuyruk", g: g, x: -g * 0.058333, y: 84,
-                        yukseklik: g * 267 / 480, g0: 45, g1: 440, nefesY: 0.3146, px: 0.9417, py: 0.3296, ka: -4, gecikme: 0)
+                        yukseklik: g * 267 / 480, g0: 45, g1: 440, nefesY: 0.3146, px: 0.9417, py: 0.3296, ka: -4)
         }
         let g = (L - 3) * 1.25654
         return Olcu(govde: "HerbKediKremGovde", kuyruk: "HerbKediKremKuyruk", g: g, x: 3 - g * 0.008333, y: 76,
-                    yukseklik: g * 180 / 480, g0: 10, g1: 384, nefesY: 0.4222, px: 0.8042, py: 0.3333, ka: -3, gecikme: 4)
+                    yukseklik: g * 180 / 480, g0: 10, g1: 384, nefesY: 0.4222, px: 0.8042, py: 0.3333, ka: -3)
+    }
+
+    private struct Gerinme {
+        var en = 1.0, boy = 1.0, kuyruk = 0.0
     }
 
     var body: some View {
         let o = olcu
         let karin = o.g * o.y / 480
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: hareketiAzalt)) { zaman in
-            let a = KediHareketi.an(zaman: zaman.date, dokunus: dokunus, gecikme: o.gecikme, ka: o.ka, hareketsiz: hareketiAzalt)
+        let eksen = UnitPoint(x: 0.5, y: o.nefesY)
+        let kuyrukEkseni = UnitPoint(x: o.px, y: o.py)
+        KeyframeAnimator(initialValue: Gerinme(), trigger: dokunus) { s in
             ZStack(alignment: .topLeading) {
                 temasGolgesi(o, karin: karin)
                 ZStack(alignment: .topLeading) {
-                    Image(o.govde).resizable()
-                    Image(o.kuyruk).resizable()
-                        .rotationEffect(.degrees(a.kuyruk), anchor: UnitPoint(x: o.px, y: o.py))
+                    saklanan(o.govde, o)
+                    saklanan(o.kuyruk, o)
+                        .phaseAnimator(hareketiAzalt ? [KuyrukEvresi.dur] : KuyrukEvresi.allCases) { v, e in
+                            v.rotationEffect(.degrees(o.ka * e.kat), anchor: kuyrukEkseni)
+                        } animation: { e in
+                            e == .bir ? .easeInOut(duration: 0.44).delay(9.24) : .easeInOut(duration: 0.44)
+                        }
+                        .rotationEffect(.degrees(o.ka * s.kuyruk), anchor: kuyrukEkseni)
                 }
                 .frame(width: o.g, height: o.yukseklik)
-                .scaleEffect(x: a.enX, y: a.enY, anchor: UnitPoint(x: 0.5, y: o.nefesY))
-                .modifier(KoyuKediFiltresi(koyu: koyu))
+                .scaleEffect(x: nefes ? 1.004 : 1, y: nefes ? 1.016 : 1, anchor: eksen)
+                .scaleEffect(x: s.en, y: s.boy, anchor: eksen)
             }
             .frame(width: o.g, height: o.yukseklik, alignment: .topLeading)
+        } keyframes: { _ in
+            KeyframeTrack(\.en) {
+                CubicKeyframe(1.012, duration: 0.315)
+                CubicKeyframe(1.006, duration: 0.225)
+                CubicKeyframe(1, duration: 0.36)
+            }
+            KeyframeTrack(\.boy) {
+                CubicKeyframe(1.05, duration: 0.315)
+                CubicKeyframe(0.99, duration: 0.225)
+                CubicKeyframe(1, duration: 0.36)
+            }
+            KeyframeTrack(\.kuyruk) {
+                CubicKeyframe(1.8, duration: 0.18)
+                CubicKeyframe(-0.8, duration: 0.225)
+                CubicKeyframe(0.9, duration: 0.225)
+                CubicKeyframe(0, duration: 0.27)
+            }
         }
         .contentShape(Rectangle().path(in: CGRect(x: 0, y: -4, width: o.g, height: max(44, karin + 8))))
         .onTapGesture {
             Haptics.impact(.soft)
-            dokunus = .now
+            if !hareketiAzalt { dokunus += 1 }
         }
         .offset(x: o.x, y: -karin + 1.5)
+        .onAppear {
+            guard !hareketiAzalt else { return }
+            withAnimation(.easeInOut(duration: 2.07).repeatForever(autoreverses: true)) { nefes = true }
+        }
         .accessibilityElement()
         .accessibilityLabel("Uyuyan kedi")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { dokunus = .now }
+        .accessibilityAction { if !hareketiAzalt { dokunus += 1 } }
+    }
+
+    /// Görsel gölgesiyle bir kez çizilir; gölge kesilmesin diye çevresinde pay bırakılır.
+    private func saklanan(_ ad: String, _ o: Olcu) -> some View {
+        Image(ad)
+            .resizable()
+            .frame(width: o.g, height: o.yukseklik)
+            .padding(12)
+            .modifier(KediFiltresi(koyu: koyu))
+            .drawingGroup()
+            .padding(-12)
     }
 
     /// Kedinin etiketin üst kenarına bastığı yerde kenarı karartan yumuşak gölge.
@@ -468,7 +574,21 @@ private struct KediMisafiri: View {
     }
 }
 
-private struct KoyuKediFiltresi: ViewModifier {
+/// Kuyruğun kıpırtısı: uzun süre durur (9,24 sn), sonra üç kısa sallanış.
+private enum KuyrukEvresi: CaseIterable {
+    case dur, bir, iki, uc
+
+    var kat: Double {
+        switch self {
+        case .dur: return 0
+        case .bir: return 1
+        case .iki: return -0.4
+        case .uc: return 0.5
+        }
+    }
+}
+
+private struct KediFiltresi: ViewModifier {
     let koyu: Bool
     func body(content: Content) -> some View {
         if koyu {
@@ -482,45 +602,6 @@ private struct KoyuKediFiltresi: ViewModifier {
                 .shadow(color: Color(red: 70 / 255, green: 53 / 255, blue: 47 / 255).opacity(0.3), radius: 0.3, y: 0.5)
                 .shadow(color: Color(red: 70 / 255, green: 53 / 255, blue: 47 / 255).opacity(0.16), radius: 2.5, y: 4)
         }
-    }
-}
-
-/// Kedinin anlık duruşu: nefes (4,6 sn), kuyruk (11 sn'de bir kıpırtı), dokununca 0,9 sn gerinme.
-enum KediHareketi {
-    struct An { var enX = 1.0, enY = 1.0, kuyruk = 0.0 }
-
-    static func an(zaman: Date, dokunus: Date?, gecikme: Double, ka: Double, hareketsiz: Bool) -> An {
-        if hareketsiz { return An() }
-        if let d = dokunus {
-            let e = zaman.timeIntervalSince(d) / 0.9
-            if e >= 0 && e < 1 {
-                let en = anahtar(e, [(0, 0), (0.35, 1), (0.6, 0.5), (1, 0)])
-                let boy = anahtar(e, [(0, 0), (0.35, 0.05), (0.6, -0.01), (1, 0)])
-                return An(enX: 1 + 0.012 * en, enY: 1 + boy,
-                          kuyruk: ka * anahtar(e, [(0, 0), (0.2, 1.8), (0.45, -0.8), (0.7, 0.9), (1, 0)]))
-            }
-        }
-        let t = zaman.timeIntervalSinceReferenceDate
-        let n = (t.truncatingRemainder(dividingBy: 4.6)) / 4.6
-        let nefes = anahtar(n, [(0, 0), (0.45, 1), (1, 0)])
-        let k = ((t + gecikme).truncatingRemainder(dividingBy: 11)) / 11
-        let kuyruk = ka * anahtar(k, [(0, 0), (0.84, 0), (0.88, 1), (0.92, -0.4), (0.96, 0.5), (1, 0)])
-        return An(enX: 1 + 0.004 * nefes, enY: 1 + 0.016 * nefes, kuyruk: kuyruk)
-    }
-
-    /// Anahtar kareler arasında yumuşak geçiş (ease-in-out).
-    static func anahtar(_ x: Double, _ kareler: [(Double, Double)]) -> Double {
-        guard let ilk = kareler.first else { return 0 }
-        if x <= ilk.0 { return ilk.1 }
-        for i in 1..<kareler.count {
-            let (x0, y0) = kareler[i - 1], (x1, y1) = kareler[i]
-            if x <= x1 {
-                let u = x1 > x0 ? (x - x0) / (x1 - x0) : 1
-                let yumusak = (1 - cos(.pi * u)) / 2
-                return y0 + (y1 - y0) * yumusak
-            }
-        }
-        return kareler.last?.1 ?? 0
     }
 }
 

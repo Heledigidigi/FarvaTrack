@@ -53,10 +53,4 @@ final class HerbaryumTests: XCTestCase {
         XCTAssertEqual(ay.gecenGun, 30)
         XCTAssertEqual(ay.bosluk, 6) // 1 Kasım 2026 Pazar
     }
-
-    func testKediAnahtarKareleri() {
-        XCTAssertEqual(KediHareketi.anahtar(0, [(0, 0), (1, 1)]), 0)
-        XCTAssertEqual(KediHareketi.anahtar(1, [(0, 0), (1, 1)]), 1)
-        XCTAssertEqual(KediHareketi.anahtar(0.5, [(0, 0), (1, 1)]), 0.5, accuracy: 0.0001)
-    }
 }

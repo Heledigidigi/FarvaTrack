@@ -118,13 +118,7 @@ final class StatisticsViewModel {
         let start = calendar.date(byAdding: .day, value: -730, to: calendar.startOfDay(for: end)) ?? .distantPast
 
         var data = StatisticsSamples()
-        var activity: [DailyActivity] = []
-        if health.isHealthDataAvailable {
-            activity = (try? await health.activity(from: start, to: end)) ?? []
-        }
-        let manual = StepMerger.manualMap(context: context, ownerID: owner, since: start)
-        activity = StepMerger.merge(health: activity, manual: manual, heightCm: user.heightCm, calendar: calendar)
-        data.steps = activity.map { ($0.date, Double($0.steps)) }
+        data.steps = await adimlar(context: context, user: user, from: start, to: end)
 
         let meals = (try? context.fetch(FetchDescriptor<MealEntry>(predicate: #Predicate { $0.ownerID == owner && $0.date >= start }))) ?? []
         data.calories = meals.map { ($0.date, $0.calories) }
@@ -141,10 +135,7 @@ final class StatisticsViewModel {
         let weights = (try? context.fetch(FetchDescriptor<WeightEntry>(predicate: #Predicate { $0.ownerID == owner && $0.date >= start }))) ?? []
         data.weight = weights.map { ($0.date, $0.weightKg) }
 
-        var gunluk: [Date: Double] = [:]
-        for ornek in data.steps { gunluk[calendar.startOfDay(for: ornek.date), default: 0] += ornek.value }
-        gunlukAdim = gunluk
-        adimHedefi = Double(user.dailyStepGoal)
+        gunlukAdimiKur(data.steps, user: user)
 
         goals = [
             .steps: Double(user.dailyStepGoal),
@@ -171,6 +162,38 @@ final class StatisticsViewModel {
         var input = badgeInput(context: context, user: user, steps: data.steps)
         input.programWeekStreak = AdherenceCalculator.completeWeekStreak(adherence)
         badges = BadgeEngine.evaluate(input, calendar: calendar)
+    }
+
+    /// Yalnız adımı okur (Adım ve Herbaryum ekranları): diğer metrikler ve rozetler okunmaz, ekran hızlı açılır.
+    func loadSteps(context: ModelContext, user: AppUser) async {
+        isLoading = true
+        defer { isLoading = false }
+        let end = now()
+        let start = calendar.date(byAdding: .day, value: -730, to: calendar.startOfDay(for: end)) ?? .distantPast
+        var data = StatisticsSamples()
+        data.steps = await adimlar(context: context, user: user, from: start, to: end)
+        gunlukAdimiKur(data.steps, user: user)
+        goals = [.steps: Double(user.dailyStepGoal)]
+        samples = data
+        rebuild()
+    }
+
+    /// HealthKit + elle girilen adımlar, gün gün birleşik.
+    private func adimlar(context: ModelContext, user: AppUser, from start: Date, to end: Date) async -> [(date: Date, value: Double)] {
+        var activity: [DailyActivity] = []
+        if health.isHealthDataAvailable {
+            activity = (try? await health.activity(from: start, to: end)) ?? []
+        }
+        let manual = StepMerger.manualMap(context: context, ownerID: user.id, since: start)
+        activity = StepMerger.merge(health: activity, manual: manual, heightCm: user.heightCm, calendar: calendar)
+        return activity.map { ($0.date, Double($0.steps)) }
+    }
+
+    private func gunlukAdimiKur(_ adimlar: [(date: Date, value: Double)], user: AppUser) {
+        var gunluk: [Date: Double] = [:]
+        for ornek in adimlar { gunluk[calendar.startOfDay(for: ornek.date), default: 0] += ornek.value }
+        gunlukAdim = gunluk
+        adimHedefi = Double(user.dailyStepGoal)
     }
 
     func setPeriod(_ newPeriod: StatsPeriod) {
